@@ -5,7 +5,7 @@
     image: 127.0.0.1:15000/officebench:0.1
     runtime_timeout: 1800
     image_mounts:
-      - image: 127.0.0.1:15000/jiuwenswarm:0.1
+      - image: 127.0.0.1:15000/jiuwenswarm:0.2
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       env:

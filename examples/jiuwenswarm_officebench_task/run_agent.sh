@@ -85,7 +85,13 @@ EOF
 # the process cwd lands on sys.path; leaving the repo for the workspace keeps a
 # task repo from shadowing a sidecar dependency at import time.
 if ! (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
-  ( cd "$JWS_WS" && nohup jiuwenswarm-app >"$JWS_WS/logs/startup.log" 2>&1 & )
+  ( cd "$JWS_WS" && exec jiuwenswarm-app ) </dev/null >"$JWS_WS/logs/startup.log" 2>&1 &
+  JWS_APP_PID=$!
+  cleanup_app() {
+    kill -TERM "$JWS_APP_PID" 2>/dev/null || true
+    wait "$JWS_APP_PID" 2>/dev/null || true
+  }
+  trap cleanup_app EXIT
   for i in $(seq 1 660); do
     if (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
       echo "[ok] gateway ready on :$GATEWAY_PORT" >&2

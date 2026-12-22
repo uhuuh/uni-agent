@@ -29,7 +29,7 @@ bash examples/jiuwenswarm_officebench_task/build_jiuwenswarm.sh --registry 127.0
 ```
 
 `Dockerfile.jiuwenswarm` contains the Python and Jiuwenswarm runtime, and copies
-the example's `run_agent.sh`. Both images are pushed to the Agent DX registry.
+the example's `run_agent.sh`. Both images are pushed to the Agent DX registry using versioned tags.
 `my/run.sh` builds either missing image. The Task uploads the original apps and
 its embedded office CLI at episode start.
 
@@ -56,7 +56,7 @@ to the office CLI.
 `task_config.yaml` declares the benchmark image, Agent image mount,
 sandbox provider and Agent entrypoint. Both image references use the local
 Agent DX registry directly: `127.0.0.1:15000/officebench:0.1` and
-`127.0.0.1:15000/jiuwenswarm:0.1`. The task implementation and reward are
+`127.0.0.1:15000/jiuwenswarm:0.2`. The task implementation and reward are
 in `uni_agent/tasks/officebench/`. The training YAML references this task configuration through TASK_CONFIG.
 
 ## 5. Start training
@@ -71,7 +71,7 @@ The Hydra YAML contains the training parameters. The training launcher starts Ra
 Each site run creates a directory under `../exp/YYYYMMDD_HHMMSS/`. Training and
 validation rollout JSONL files are saved under its `rollout/` and `validation/`
 subdirectories. The run directory also contains datasets, agent logs, Hydra
-logs, and any saved checkpoints. Set RUN_DIR to choose an explicit directory. Set PROMPT_LENGTH, RESPONSE_LENGTH or TRAIN_CP to override the sequence lengths or context-parallel size; Hydra reads these environment variables and the launcher derives the token limits.
+logs, and any saved checkpoints. Set RUN_DIR to choose an explicit directory. Set PROMPT_LENGTH, RESPONSE_LENGTH or TRAIN_SP to override the sequence lengths or sequence-parallel size; Hydra reads these environment variables and the launcher derives the token limits.
 
 For the site, use the unified entry point:
 

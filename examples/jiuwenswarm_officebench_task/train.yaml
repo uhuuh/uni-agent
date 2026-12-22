@@ -1,5 +1,5 @@
 defaults:
-- ppo_megatron_trainer
+- ppo_trainer
 - _self_
 hydra:
   searchpath:
@@ -19,14 +19,6 @@ ray_kwargs:
         NVTE_DEBUG: '0'
         NVTE_DEBUG_LEVEL: '0'
         SANDBOX_NAME_PREFIX: officebench-
-        RL_INSIGHT_SERVER_URL: '${oc.env:RL_INSIGHT_SERVER_URL,""}'
-        ADX_SERVER_ADDRESS: '${oc.env:ADX_SERVER_ADDRESS,""}'
-        ADX_GATEWAY_ADDRESS: '${oc.env:ADX_GATEWAY_ADDRESS,${oc.env:ADX_SERVER_ADDRESS,""}}'
-        ADX_TOKEN: '${oc.env:ADX_TOKEN,""}'
-        ADX_TLS: '${oc.env:ADX_TLS,1}'
-        ADX_TLS_VERIFY: '${oc.env:ADX_TLS_VERIFY,1}'
-        ADX_GATEWAY_TLS: '${oc.env:ADX_GATEWAY_TLS,1}'
-        ADX_TUNNEL_SSL_VERIFY: '${oc.env:ADX_TUNNEL_SSL_VERIFY,1}'
         TRANSFER_QUEUE_ENABLE: ''
 trainer:
   use_v1: true
@@ -39,7 +31,7 @@ trainer:
       num_warmup_batches: 0
   device: cuda
   project_name: officebench
-  experiment_name: officebench_${now:%Y%m%d_%H%M%S}
+  experiment_name: officebench
   logger:
   - console
   val_before_train: false
@@ -49,7 +41,7 @@ trainer:
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: 1
   n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
-  total_training_steps: 2
+  total_training_steps: 5
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
 transfer_queue:
@@ -59,8 +51,9 @@ actor_rollout_ref:
   model:
     path: ${oc.env:ROOT}/data/Qwen3.5-4B
     use_remove_padding: true
+    enable_gradient_checkpointing: true
   rollout:
-    n: 4
+    n: 8
     name: vllm
     mode: async
     prompt_length: ${data.max_prompt_length}
@@ -85,8 +78,9 @@ actor_rollout_ref:
       update_weights_bucket_megabytes: 2048
     nnodes: 0
     n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
-    tensor_model_parallel_size: 4
-    gpu_memory_utilization: 0.45
+    tensor_model_parallel_size: 1
+    data_parallel_size: 1
+    gpu_memory_utilization: 0.8
     disable_log_stats: false
     engine_kwargs:
       vllm:
@@ -101,24 +95,24 @@ actor_rollout_ref:
         limit_mm_per_prompt:
           image: 0
           video: 0
-        max_num_seqs: 2
+        max_num_seqs: 16
     multi_turn:
       enable: true
       max_assistant_turns: 100
       max_parallel_calls: 1
       format: qwen3_coder
     agent:
-      num_workers: 2
+      num_workers: 1
       agent_loop_manager_class: uni_agent.framework.entry.AgentFrameworkRolloutAdapter
     custom:
       agent_framework:
-        gateway_count: 2
+        gateway_count: 8
         log_dir: ${oc.env:RUN_DIR}/agent_logs
         agent_runners:
           task:
             runner_fqn: uni_agent.framework.task_runner.run_task
             dispatch_mode: ray_task
-            max_concurrent_sessions: 4
+            max_concurrent_sessions: 32
             session_timeout_seconds: 3600
             runner_kwargs:
               task_config_path: ${oc.env:TASK_CONFIG}
@@ -130,24 +124,20 @@ actor_rollout_ref:
     log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
     enforce_eager: true
   actor:
+    strategy: fsdp2
     checkpoint:
       strict: false
     use_rollout_log_probs: true
     clip_ratio_low: 0.003
     clip_ratio_high: 0.003
     clip_ratio_c: 10.0
-    ppo_mini_batch_size: 1
+    ppo_mini_batch_size: 16
     ppo_micro_batch_size_per_gpu: 1
     ppo_max_token_len_per_gpu: ${oc.decode:${oc.env:PPO_MAX_TOKEN_LEN}}
     optim:
       lr: 1.0e-06
       weight_decay: 0.1
-      lr_decay_style: constant
-      override_optimizer_config:
-        optimizer_offload_fraction: 1.0
-        overlap_cpu_optimizer_d2h_h2d: true
-        use_precision_aware_optimizer: true
-        optimizer_cpu_offload: true
+      lr_scheduler_type: constant
     use_kl_loss: true
     kl_loss_coef: 0.0
     loss_agg_mode: seq-mean-token-mean
@@ -155,31 +145,28 @@ actor_rollout_ref:
       loss_mode: gspo
     entropy_coeff: 0
     entropy_from_logits_with_chunking: false
-    megatron:
+    use_remove_padding: true
+    use_torch_compile: false
+    fsdp_config:
+      fsdp_size: 8
+      ulysses_sequence_parallel_size: ${oc.decode:${oc.env:TRAIN_SP,4}}
       param_offload: true
       optimizer_offload: true
-      tensor_model_parallel_size: 4
-      pipeline_model_parallel_size: 1
-      context_parallel_size: ${oc.decode:${oc.env:TRAIN_CP,2}}
-      use_mbridge: true
-      use_remove_padding: true
-      override_transformer_config:
-        moe_token_dispatcher_type: alltoall
-        attention_backend: auto
-        gradient_accumulation_fusion: false
-        recompute_method: uniform
-        recompute_granularity: full
-        recompute_num_layers: 1
-      override_ddp_config:
-        grad_reduce_in_fp32: false
+      reshard_after_forward: true
+      entropy_checkpointing: true
+      use_torch_compile: false
     use_dynamic_bsz: true
   ref:
+    strategy: fsdp2
     log_prob_micro_batch_size_per_gpu: 1
-    megatron:
+    log_prob_use_dynamic_bsz: true
+    use_torch_compile: false
+    fsdp_config:
+      fsdp_size: 8
+      ulysses_sequence_parallel_size: ${actor_rollout_ref.actor.fsdp_config.ulysses_sequence_parallel_size}
       param_offload: true
-      tensor_model_parallel_size: 4
-      pipeline_model_parallel_size: 1
-      context_parallel_size: ${actor_rollout_ref.actor.megatron.context_parallel_size}
+      reshard_after_forward: true
+      use_torch_compile: false
     log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
 data:
   train_files:
@@ -191,12 +178,12 @@ data:
   return_raw_chat: true
   filter_overlong_prompts: true
   trust_remote_code: true
-  dataloader_num_workers: 0
-  max_prompt_length: ${oc.decode:${oc.env:PROMPT_LENGTH,20480}}
-  max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,8192}}
-  train_max_samples: 8
+  dataloader_num_workers: 4
+  max_prompt_length: ${oc.decode:${oc.env:PROMPT_LENGTH,24576}}
+  max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,16384}}
+  train_max_samples: 80
   val_max_samples: 2
-  train_batch_size: 1
+  train_batch_size: 16
   val_batch_size: 500
 algorithm:
   adv_estimator: grpo

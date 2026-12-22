@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE_NAME="${JIUWENSWARM_IMAGE:-jiuwenswarm}"
-IMAGE_TAG="${JIUWENSWARM_TAG:-0.1}"
+IMAGE_TAG="${JIUWENSWARM_TAG:-0.2}"
 PBS_ARCH="${PBS_ARCH:-$(uname -m)}"
 PIP_INDEX_URL="${PIP_INDEX_URL:-}"
 REGISTRY=""
