@@ -1,0 +1,6 @@
+*.log
+*.exit
+/agent_logs/
+/build-context/
+/checkpoints/
+/data/

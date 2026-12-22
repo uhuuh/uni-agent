@@ -1,0 +1,21 @@
+- name: officebench
+  officebench_root: ../OfficeBench
+  sandbox:
+    provider: agent_dx
+    image: 127.0.0.1:15000/officebench:0.1
+    runtime_timeout: 1800
+    image_mounts:
+      - image: 127.0.0.1:15000/jiuwenswarm:0.1
+        mount_path: /opt/jiuwenswarm
+    sandbox_kwargs:
+      proxy_port: 38197
+      cpu: 2000
+      memory: 4096
+      cpu_limit: 8000
+      mem_limit: 12288
+      create_timeout: 600
+      schedule_timeout: 120
+  agent:
+    name: jiuwenswarm
+    run_timeout: 600
+    tool_script: /opt/jiuwenswarm/bin/run_agent.sh

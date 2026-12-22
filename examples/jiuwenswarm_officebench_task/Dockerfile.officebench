@@ -1,0 +1,53 @@
+# Pin Ubuntu 22.04 (Python 3.10) instead of the moving ubuntu:latest tag.
+# Use the DaoCloud Docker Hub mirror for image access on this host.
+FROM m.daocloud.io/docker.io/library/ubuntu:22.04
+
+# Disable apt/debconf prompts during the image build, including LibreOffice dependencies.
+# ARG limits this setting to build time.
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Install required dependencies
+RUN apt-get update && \
+    apt-get install -y psmisc bsdmainutils cron && \
+    apt-get install -y bash sudo python3 python3-pip && \
+    apt-get install -y imagemagick dnsutils git tree && \
+    apt-get install -y net-tools iputils-ping coreutils && \
+    apt-get install -y curl cpio jq vim && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install libreoffice
+RUN apt-get update && \
+    apt-get install -y libreoffice && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install Tessaract
+RUN apt-get update && \
+    apt-get install -y tesseract-ocr && \
+    apt-get install -y libtesseract-dev && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install dependencies
+# Use a configurable PyPI mirror to avoid installation failures on restricted networks.
+ARG PIP_INDEX_URL=https://mirrors.huaweicloud.com/repository/pypi/simple
+# Build with the original OfficeBench docker/ directory as the context.
+# Install directly from its requirements.txt, with an optional alternate file.
+ARG REQUIREMENTS_FILE=requirements.txt
+COPY ${REQUIREMENTS_FILE} /requirements.txt
+# Inline the two pip commands from the benchmark's docker/setup_py.sh.
+# Disable the pip download cache and retain requirements.txt for dependency inspection.
+RUN python3 -m pip install --upgrade pip && \
+    python3 -m pip install --no-cache-dir -r /requirements.txt
+
+# Jiuwenswarm provides the model tool and its model connection settings,
+# so the benchmark's openai_key.txt is not copied into this image.
+
+# The benchmark initializes a root Git repository for its reset and diff operations.
+# Uni-Agent creates a fresh sandbox per task and evaluates the resulting testbed
+# with the benchmark evaluator, so the root Git repository and docker.gitignore
+# are unnecessary here.
+
+# Start in the same directory used by the OfficeBench task and its apps.
+WORKDIR /testbed
