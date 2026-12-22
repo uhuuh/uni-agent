@@ -21,7 +21,7 @@ FROM m.daocloud.io/docker.io/library/debian:bookworm-slim AS builder
 ARG PBS_RELEASE="20260602"
 ARG PBS_PYTHON="3.12.13"
 # The build script sets the Python archive architecture to match the host.
-ARG PBS_ARCH="aarch64"
+ARG PBS_ARCH="x86_64"
 ARG PIP_INDEX_URL="https://mirrors.huaweicloud.com/repository/pypi/simple"
 ARG WORKSWARM_VERSION="0.2.6"
 

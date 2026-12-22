@@ -36,8 +36,9 @@ its embedded office CLI at episode start.
 ## 3. Prepare the training dataset
 
 ```bash
-python -m uni_agent.tasks.officebench.preprocess \
-    --officebench-root ../OfficeBench --output-dir ../exp/data \
+export RUN_DIR="$(cd .. && pwd)/exp/$(date +%Y%m%d_%H%M%S)"
+python3 -m uni_agent.tasks.officebench.preprocess \
+    --officebench-root ../OfficeBench --output-dir "$RUN_DIR/data" \
     --val-ratio 0.2 --seed 42
 ```
 
@@ -52,26 +53,25 @@ to the office CLI.
 
 ## 4. Configure the task
 
-`task_config_jiuwenswarm.yaml` declares the benchmark image, Agent image mount,
+`task_config.yaml` declares the benchmark image, Agent image mount,
 sandbox provider and Agent entrypoint. Both image references use the local
 Agent DX registry directly: `127.0.0.1:15000/officebench:0.1` and
 `127.0.0.1:15000/jiuwenswarm:0.1`. The task implementation and reward are
-in `uni_agent/tasks/officebench/`.
+in `uni_agent/tasks/officebench/`. The training YAML references this task configuration through TASK_CONFIG.
 
 ## 5. Start training
 
 Inside the execution container:
 
 ```bash
-bash examples/jiuwenswarm_officebench_task/run_train.sh
+bash examples/jiuwenswarm_officebench_task/run_train.sh examples/jiuwenswarm_officebench_task/train.yaml
 ```
 
-The script configures the NPU, model, Ray, data and training parameters,
-and launches the Jiuwenswarm training process.
-Each run creates a directory under `../exp/YYYYMMDD_HHMMSS/`. Training and
+The Hydra YAML contains the training parameters. The training launcher starts Ray and passes the YAML directly to Verl. Prepare the dataset first as above. Edit examples/jiuwenswarm_officebench_task/train.yaml to configure the site training run.
+Each site run creates a directory under `../exp/YYYYMMDD_HHMMSS/`. Training and
 validation rollout JSONL files are saved under its `rollout/` and `validation/`
 subdirectories. The run directory also contains datasets, agent logs, Hydra
-logs, and any saved checkpoints. Set RUN_DIR to choose an explicit directory.
+logs, and any saved checkpoints. Set RUN_DIR to choose an explicit directory. Set PROMPT_LENGTH, RESPONSE_LENGTH or TRAIN_CP to override the sequence lengths or context-parallel size; Hydra reads these environment variables and the launcher derives the token limits.
 
 For the site, use the unified entry point:
 
@@ -79,7 +79,7 @@ For the site, use the unified entry point:
 bash my/run.sh
 ```
 
-This starts Agent DX, prepares images, prepares the execution container, and invokes the training step.
+This starts Agent DX, prepares images, prepares the execution container and dataset, and invokes the training step.
 
 ## 6. Standalone inference and evaluation
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -8,26 +8,24 @@ RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
 exec > >(tee -a "$RUN_DIR/infer.log") 2>&1
 
-source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
 ADX_ENV_FILE="${ADX_ENV_FILE:-$ROOT/data/agent-dx/agent_dx.env}"
 if [[ -f "$ADX_ENV_FILE" ]]; then
     source "$ADX_ENV_FILE"
 fi
-set -euo pipefail
 
 export DEPLOYMENT="${DEPLOYMENT:-agent_dx}"
-export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
 export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl:${PYTHONPATH:-}"
 export VLLM_USE_V1=1
 export RAY_ADDRESS="${RAY_ADDRESS:-auto}"
 export SANDBOX_NAME_PREFIX="${SANDBOX_NAME_PREFIX:-officebench-infer-}"
 
-IFS=, read -ra DEVICES <<< "$ASCEND_RT_VISIBLE_DEVICES"
+IFS=, read -ra DEVICES <<< "$CUDA_VISIBLE_DEVICES"
 N_GPUS_PER_NODE="${N_GPUS_PER_NODE:-${#DEVICES[@]}}"
 NNODES="${NNODES:-1}"
 MODEL_PATH="${MODEL_PATH:-$ROOT/data/Qwen3.5-4B}"
 DATA_PATH="${DATA_PATH:-$RUN_DIR/data/officebench.parquet}"
-TASK_CONFIG="${TASK_CONFIG:-$SCRIPT_DIR/task_config_jiuwenswarm.yaml}"
+TASK_CONFIG="${TASK_CONFIG:-$SCRIPT_DIR/task_config.yaml}"
 LOG_DIR="${LOG_DIR:-$RUN_DIR/agent_logs/infer}"
 RESULT_PATH="${RESULT_PATH:-$RUN_DIR/agent_logs/infer_result.json}"
 
@@ -35,7 +33,7 @@ cd "$REPO_ROOT"
 if [[ "$DATA_PATH" == "$RUN_DIR/data/officebench.parquet" && (
     ! -f "$DATA_PATH" || "$REPO_ROOT/uni_agent/tasks/officebench/preprocess.py" -nt "$DATA_PATH"
 ) ]]; then
-    python -m uni_agent.tasks.officebench.preprocess \
+    python3 -m uni_agent.tasks.officebench.preprocess \
         --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
 fi
 

@@ -9,7 +9,11 @@ ADX_DOWNLOAD_DIR="${ADX_DOWNLOAD_DIR:-$ROOT/data/agent-dx-downloads}"
 ADX_ROOT="$(realpath -m "$ADX_ROOT")"
 ADX_DOWNLOAD_DIR="$(realpath -m "$ADX_DOWNLOAD_DIR")"
 ADX_REGISTRY="${ADX_REGISTRY:-127.0.0.1:15000}"
-ADX_RELEASE_MANIFEST_URL="${ADX_RELEASE_MANIFEST_URL:-https://agent-dx.obs.cn-southwest-2.myhuaweicloud.com/adx/daily/master/linux/arm64/manifest.json}"
+ADX_RUNTIME_ROOT="${ADX_RUNTIME_ROOT:-/run/hzk-officebench-adx/root}"
+ADX_ARCH="${ADX_ARCH:-amd64}"
+ADX_TARGET="${ADX_TARGET:-x86_64-unknown-linux-gnu}"
+GVISOR_SHA="${GVISOR_SHA:-427e78daf83d784c52527312f196baf991b73f9eb4daf9e69e474eb82650dc26}"
+ADX_RELEASE_MANIFEST_URL="${ADX_RELEASE_MANIFEST_URL:-https://agent-dx.obs.cn-southwest-2.myhuaweicloud.com/adx/daily/master/linux/$ADX_ARCH/manifest.json}"
 
 download() {
     local url="$1" name="$2" checksum="${3:-}"
@@ -36,15 +40,15 @@ print(artifact["url"], artifact["sha256"])
 
     read -r url checksum < <(python3 -c '
 import json, sys
-artifact = json.load(open(sys.argv[1]))["artifacts"]["aarch64-unknown-linux-gnu"]
+artifact = json.load(open(sys.argv[1]))["artifacts"][sys.argv[2]]
 print(artifact["url"], artifact["sha256"])
-' "$ADX_SOURCE/third_party/sandboxd/artifacts.json")
-    download "$url" backend-arm64.tar.gz "$checksum"
+' "$ADX_SOURCE/third_party/sandboxd/artifacts.json" "$ADX_TARGET")
+    download "$url" backend-$ADX_ARCH.tar.gz "$checksum"
 
-    local gvisor_sha="4a8d5ec86c1e7ced8aee8960362aa53897c69dfc19e14518dce4aba78fc95e1b"
-    download "https://agent-dx.obs.cn-southwest-2.myhuaweicloud.com/adx/release/gvisor/release-20261012.0-akernel.4/linux/arm64/$gvisor_sha/gvisor-arm64.tar.bz2" \
-        gvisor-arm64.tar.bz2 "$gvisor_sha"
-    download "https://github.com/distribution/distribution/releases/download/v3.0.0/registry_3.0.0_linux_arm64.tar.gz" registry-arm64.tar.gz
+    local gvisor_sha="$GVISOR_SHA"
+    download "https://agent-dx.obs.cn-southwest-2.myhuaweicloud.com/adx/release/gvisor/release-20261012.0-akernel.4/linux/$ADX_ARCH/$gvisor_sha/gvisor-$ADX_ARCH.tar.bz2" \
+        gvisor-$ADX_ARCH.tar.bz2 "$gvisor_sha"
+    download "https://github.com/distribution/distribution/releases/download/v3.0.0/registry_3.0.0_linux_$ADX_ARCH.tar.gz" registry-$ADX_ARCH.tar.gz
 }
 
 deploy() {
@@ -57,15 +61,14 @@ deploy() {
     mkdir -p "$ADX_ROOT"/{release,backend,registry-bin,sandboxd-config,sandboxd-state,registry-data,bin}
     tar -xzf "$ADX_DOWNLOAD_DIR/adx-release.tar.gz" -C "$ADX_ROOT/release"
     cmp "$ADX_ROOT/release/third_party/sandboxd/source.json" "$ADX_SOURCE/third_party/sandboxd/source.json"
-    tar -xzf "$ADX_DOWNLOAD_DIR/backend-arm64.tar.gz" -C "$ADX_ROOT/backend"
-    tar -xjf "$ADX_DOWNLOAD_DIR/gvisor-arm64.tar.bz2" -C "$ADX_ROOT/backend"
-    tar -xzf "$ADX_DOWNLOAD_DIR/registry-arm64.tar.gz" -C "$ADX_ROOT/registry-bin"
+    tar -xzf "$ADX_DOWNLOAD_DIR/backend-$ADX_ARCH.tar.gz" -C "$ADX_ROOT/backend"
+    tar -xjf "$ADX_DOWNLOAD_DIR/gvisor-$ADX_ARCH.tar.bz2" -C "$ADX_ROOT/backend"
+    tar -xzf "$ADX_DOWNLOAD_DIR/registry-$ADX_ARCH.tar.gz" -C "$ADX_ROOT/registry-bin"
     "$ADX_ROOT/release/install.sh" --prefix "$ADX_ROOT/install" --bin-dir "$ADX_ROOT/bin"
 
     # Reuse the upstream sandboxd defaults with paths relative to this installation.
     local sandboxd_defaults="$ADX_SOURCE/build/release/sandboxd"
-    # Keep gVisor control sockets within the Unix socket pathname limit.
-    sed -e "s|/var/lib/adx-sandboxd/root|$ADX_ROOT/root|g" \
+    sed -e "s|/var/lib/adx-sandboxd/root|$ADX_RUNTIME_ROOT|g" \
         -e "s|/var/lib/adx-sandboxd|$ADX_ROOT/sandboxd-state|g" \
         -e "s|/opt/adx/current/runtime/sandboxd|$ADX_ROOT/backend|g" \
         -e "s|/etc/adx/sandboxd|$ADX_ROOT/sandboxd-config|g" \
@@ -166,6 +169,7 @@ start() {
     fi
     wait_http "http://$ADX_REGISTRY/v2/"
 
+    install -d -m 700 "$ADX_RUNTIME_ROOT"
     if ! "$ADX_ROOT/backend/sbox" -a "$ADX_ROOT/sandboxd-state/sandboxd.sock" list >/dev/null 2>&1; then
         PATH="$ADX_ROOT/backend:$PATH" nohup "$ADX_ROOT/backend/sandboxd" \
             --root "$ADX_ROOT/sandboxd-state" --config "$ADX_ROOT/sandboxd-config/sandboxd.toml" \
