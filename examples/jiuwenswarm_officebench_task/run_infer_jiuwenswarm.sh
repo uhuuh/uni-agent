@@ -4,7 +4,9 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 ROOT="$(cd "$REPO_ROOT/.." && pwd)"
-RUN_DIR="${RUN_DIR:-$REPO_ROOT/my}"
+RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
+mkdir -p "$RUN_DIR"
+exec > >(tee -a "$RUN_DIR/infer.log") 2>&1
 
 source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
 ADX_ENV_FILE="${ADX_ENV_FILE:-$ROOT/data/agent-dx/agent_dx.env}"
@@ -30,7 +32,9 @@ LOG_DIR="${LOG_DIR:-$RUN_DIR/agent_logs/infer}"
 RESULT_PATH="${RESULT_PATH:-$RUN_DIR/agent_logs/infer_result.json}"
 
 cd "$REPO_ROOT"
-if [[ ! -f "$DATA_PATH" && "$DATA_PATH" == "$RUN_DIR/data/officebench.parquet" ]]; then
+if [[ "$DATA_PATH" == "$RUN_DIR/data/officebench.parquet" && (
+    ! -f "$DATA_PATH" || "$REPO_ROOT/uni_agent/tasks/officebench/preprocess.py" -nt "$DATA_PATH"
+) ]]; then
     python -m uni_agent.tasks.officebench.preprocess \
         --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
 fi

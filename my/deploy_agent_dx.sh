@@ -64,7 +64,9 @@ deploy() {
 
     # Reuse the upstream sandboxd defaults with paths relative to this installation.
     local sandboxd_defaults="$ADX_SOURCE/build/release/sandboxd"
-    sed -e "s|/var/lib/adx-sandboxd|$ADX_ROOT/sandboxd-state|g" \
+    # Keep gVisor control sockets within the Unix socket pathname limit.
+    sed -e "s|/var/lib/adx-sandboxd/root|$ADX_ROOT/root|g" \
+        -e "s|/var/lib/adx-sandboxd|$ADX_ROOT/sandboxd-state|g" \
         -e "s|/opt/adx/current/runtime/sandboxd|$ADX_ROOT/backend|g" \
         -e "s|/etc/adx/sandboxd|$ADX_ROOT/sandboxd-config|g" \
         "$sandboxd_defaults/sandboxd.toml" >"$ADX_ROOT/sandboxd-config/sandboxd.toml"

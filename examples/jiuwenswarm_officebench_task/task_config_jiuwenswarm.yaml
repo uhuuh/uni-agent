@@ -8,6 +8,8 @@
       - image: 127.0.0.1:15000/jiuwenswarm:0.1
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
+      env:
+        JWS_MAX_ITERATIONS: "20"
       proxy_port: 38197
       cpu: 2000
       memory: 4096

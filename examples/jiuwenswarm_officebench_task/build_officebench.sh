@@ -9,7 +9,6 @@ IMAGE_TAG="${OFFICEBENCH_TAG:-0.1}"
 
 REGISTRY=""
 PIP_INDEX_URL="${PIP_INDEX_URL:-}"
-REQUIREMENTS_FILE="${REQUIREMENTS_FILE:-requirements.txt}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --registry) REGISTRY="${2%/}"; shift 2 ;;
@@ -19,7 +18,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 IMAGE="$IMAGE_NAME:$IMAGE_TAG"
-BUILD_ARGS=(-t "$IMAGE" --build-arg "REQUIREMENTS_FILE=$REQUIREMENTS_FILE")
+BUILD_ARGS=(-t "$IMAGE")
 if [[ -n "$PIP_INDEX_URL" ]]; then
     BUILD_ARGS+=(--build-arg "PIP_INDEX_URL=$PIP_INDEX_URL")
 fi
@@ -29,7 +28,7 @@ if [[ -n "$REGISTRY" ]]; then
 fi
 
 echo "==> Building OfficeBench image: $IMAGE"
-docker build -f "$SCRIPT_DIR/Dockerfile.officebench" "${BUILD_ARGS[@]}" "$BENCH_ROOT/docker/"
+docker build -f "$SCRIPT_DIR/Dockerfile.officebench" "${BUILD_ARGS[@]}" "$BENCH_ROOT"
 if [[ -n "$REGISTRY" ]]; then
     echo "==> Pushing: $FULL_TAG"
     docker push "$FULL_TAG"

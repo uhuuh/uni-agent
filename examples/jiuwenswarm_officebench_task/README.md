@@ -13,9 +13,6 @@ The local site uses `my/deploy_agent_dx.sh deploy` and `my/deploy_agent_dx.sh st
 ```bash
 bash examples/jiuwenswarm_officebench_task/build_officebench.sh
 
-# Build with a custom dependency file in the OfficeBench docker/ directory.
-REQUIREMENTS_FILE=requirements_custom.txt bash examples/jiuwenswarm_officebench_task/build_officebench.sh
-
 # Build with a custom pip index.
 bash examples/jiuwenswarm_officebench_task/build_officebench.sh --pip-index https://pypi.tuna.tsinghua.edu.cn/simple/
 
@@ -40,7 +37,7 @@ its embedded office CLI at episode start.
 
 ```bash
 python -m uni_agent.tasks.officebench.preprocess \
-    --officebench-root ../OfficeBench --output-dir my/data \
+    --officebench-root ../OfficeBench --output-dir ../exp/data \
     --val-ratio 0.2 --seed 42
 ```
 
@@ -71,6 +68,10 @@ bash examples/jiuwenswarm_officebench_task/run_train.sh
 
 The script configures the NPU, model, Ray, data and training parameters,
 and launches the Jiuwenswarm training process.
+Each run creates a directory under `../exp/YYYYMMDD_HHMMSS/`. Training and
+validation rollout JSONL files are saved under its `rollout/` and `validation/`
+subdirectories. The run directory also contains datasets, agent logs, Hydra
+logs, and any saved checkpoints. Set RUN_DIR to choose an explicit directory.
 
 For the site, use the unified entry point:
 
@@ -90,7 +91,7 @@ LIMIT=1 bash examples/jiuwenswarm_officebench_task/run_infer_jiuwenswarm.sh
 
 Omit LIMIT to evaluate the complete OfficeBench dataset. Set MODEL_PATH,
 DATA_PATH, N and CONCURRENCY as needed. The script writes per-session logs and
-the evaluation result JSON under `my/agent_logs/` by default.
+the evaluation result JSON under the run directory's `agent_logs/` by default.
 
 The Agent image must be available to the deployment and compatible with the
 sandbox host architecture.

@@ -3,7 +3,8 @@ set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${REPO_ROOT:-$(cd "$HERE/../.." && pwd)}"
 ROOT="$(cd "$REPO_ROOT/.." && pwd)"
-RUN_DIR="${RUN_DIR:-$REPO_ROOT/my}"
+RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
+mkdir -p "$RUN_DIR"
 
 source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
 ADX_ENV_FILE="${ADX_ENV_FILE:-$ROOT/data/agent-dx/agent_dx.env}"
@@ -22,7 +23,8 @@ export MODEL_PATH="${MODEL_PATH:-$ROOT/data/Qwen3.5-4B}"
 if [[ -z "${TRAIN_DATA:-}" ]]; then
     export TRAIN_DATA="$RUN_DIR/data/officebench_train.parquet"
     export VAL_DATA="${VAL_DATA-$RUN_DIR/data/officebench_val.parquet}"
-    if [[ ! -f "$TRAIN_DATA" || ! -f "$RUN_DIR/data/officebench_val.parquet" ]]; then
+    if [[ ! -f "$TRAIN_DATA" || ! -f "$RUN_DIR/data/officebench_val.parquet" ||
+          "$REPO_ROOT/uni_agent/tasks/officebench/preprocess.py" -nt "$TRAIN_DATA" ]]; then
         python -m uni_agent.tasks.officebench.preprocess \
             --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
     fi
@@ -46,6 +48,9 @@ export RAY_DEDUP_LOGS=0 TRANSFER_QUEUE_ENABLE=1 PYTHONUNBUFFERED=1
 cd "$REPO_ROOT"
 set -- \
     trainer.v1.colocate_async.num_warmup_batches=0 \
+    trainer.rollout_data_dir="$RUN_DIR/rollout" \
+    trainer.validation_data_dir="$RUN_DIR/validation" \
+    hydra.run.dir="$RUN_DIR/hydra" \
     actor_rollout_ref.rollout.enforce_eager=True \
     actor_rollout_ref.rollout.engine_kwargs.vllm.compilation_config.cudagraph_mode=NONE \
     '++actor_rollout_ref.rollout.engine_kwargs.vllm.limit_mm_per_prompt={image:0,video:0}' \
@@ -168,6 +173,7 @@ RUNNER_ARGS=(
 # ADX_SERVER_ADDRESS / ADX_TOKEN are required by the provider.
 # Sandbox images and optional mappings are declared in TASK_CONFIG.
 ADX_SERVER_ADDRESS="${ADX_SERVER_ADDRESS:-}"
+ADX_GATEWAY_ADDRESS="${ADX_GATEWAY_ADDRESS:-$ADX_SERVER_ADDRESS}"
 ADX_TOKEN="${ADX_TOKEN:-}"
 ADX_TLS="${ADX_TLS:-1}"
 ADX_TLS_VERIFY="${ADX_TLS_VERIFY:-1}"
@@ -193,6 +199,7 @@ VAL_BATCH_SIZE="${VAL_BATCH_SIZE:-500}"
 RL_INSIGHT_SERVER_URL="${RL_INSIGHT_SERVER_URL:-}"
 
 export ADX_SERVER_ADDRESS
+export ADX_GATEWAY_ADDRESS
 export ADX_TOKEN
 export ADX_TLS
 export ADX_TLS_VERIFY
@@ -270,6 +277,7 @@ RAY_INIT_ENV_ARGS=(
     "+ray_kwargs.ray_init.runtime_env.env_vars.SANDBOX_NAME_PREFIX=\"${SANDBOX_NAME_PREFIX}\""
     "+ray_kwargs.ray_init.runtime_env.env_vars.RL_INSIGHT_SERVER_URL=\"${RL_INSIGHT_SERVER_URL}\""
     "+ray_kwargs.ray_init.runtime_env.env_vars.ADX_SERVER_ADDRESS=\"${ADX_SERVER_ADDRESS}\""
+    "+ray_kwargs.ray_init.runtime_env.env_vars.ADX_GATEWAY_ADDRESS=\"${ADX_GATEWAY_ADDRESS}\""
     "+ray_kwargs.ray_init.runtime_env.env_vars.ADX_TOKEN=\"${ADX_TOKEN}\""
     "+ray_kwargs.ray_init.runtime_env.env_vars.ADX_TLS=\"${ADX_TLS}\""
     "+ray_kwargs.ray_init.runtime_env.env_vars.ADX_TLS_VERIFY=\"${ADX_TLS_VERIFY}\""

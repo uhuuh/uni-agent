@@ -63,7 +63,9 @@ You have following apps installed in the system:
 
 Use your shell tool to run the office commands. Replace placeholders with actual values and quote arguments containing spaces. Run office APP ACTION -- --help for the exact arguments, including optional parameters.
 Local email accounts are stored under /testbed/emails, and calendars under /testbed/calendar.
-Complete the requested changes and verify the final files. When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.
+Complete the requested changes and verify the final files within 20 agent iterations.
+When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.
+Once the task is complete and answer.txt has been written, return a brief final response (for example, Task completed.) and end the conversation without any further tool calls.
 
 ## Task
 {metadata['problem_statement']}"""

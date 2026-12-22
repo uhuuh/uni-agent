@@ -5,6 +5,9 @@ MY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$MY_DIR/.." && pwd)"
 ROOT="$(cd "$REPO_ROOT/.." && pwd)"
 EXAMPLE_DIR="$REPO_ROOT/examples/jiuwenswarm_officebench_task"
+RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
+mkdir -p "$RUN_DIR"
+exec > >(tee -a "$RUN_DIR/run.log") 2>&1
 
 # Site settings.
 # OfficeBench and Jiuwenswarm are combined in the Agent DX sandbox.
@@ -61,4 +64,4 @@ ADX_ROOT="$ADX_ROOT" ADX_REGISTRY="$ADX_REGISTRY" bash "$MY_DIR/deploy_agent_dx.
 prepare_officebench_image
 prepare_jiuwenswarm_image
 prepare_run_container
-exec docker exec -i "$RUN_CONTAINER" bash "$EXAMPLE_DIR/run_train.sh" "$@"
+exec docker exec -i -e RUN_DIR="$RUN_DIR" "$RUN_CONTAINER" bash "$EXAMPLE_DIR/run_train.sh" "$@"
