@@ -30,9 +30,7 @@ LOG_DIR="${LOG_DIR:-$RUN_DIR/agent_logs/infer}"
 RESULT_PATH="${RESULT_PATH:-$RUN_DIR/agent_logs/infer_result.json}"
 
 cd "$REPO_ROOT"
-if [[ "$DATA_PATH" == "$RUN_DIR/data/officebench.parquet" && (
-    ! -f "$DATA_PATH" || "$REPO_ROOT/uni_agent/tasks/officebench/preprocess.py" -nt "$DATA_PATH"
-) ]]; then
+if [[ "$DATA_PATH" == "$RUN_DIR/data/officebench.parquet" ]]; then
     python3 -m uni_agent.tasks.officebench.preprocess \
         --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
 fi

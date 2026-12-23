@@ -7,8 +7,6 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from datasets import Dataset
-
 
 def read_assignment(path: Path, name: str) -> ast.expr:
     # The upstream app descriptions are literals; reading them requires no Bench dependencies.
@@ -52,26 +50,6 @@ def build_tool_catalog(root: Path) -> str:
     return "\n".join(lines)
 
 
-def build_prompt(metadata: dict, tools: str) -> list[dict]:
-    prompt = f"""Today is {metadata['date']} ({metadata['weekday']}). The current time is {metadata['time']}. You are an AI assistant for user {metadata['username']}.
-You can help solve the task step by step.
-You can interact with an operation system and use apps to solve the task.
-You can find files for your task in /testbed/data. If you don't know the filenames, use the shell tool to list the directory.
-
-You have following apps installed in the system:
-{tools}
-
-Use your shell tool to run the office commands. Replace placeholders with actual values and quote arguments containing spaces. Run office APP ACTION -- --help for the exact arguments, including optional parameters.
-Local email accounts are stored under /testbed/emails, and calendars under /testbed/calendar.
-Complete the requested changes and verify the final files within 20 agent iterations.
-When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.
-Once the task is complete and answer.txt has been written, return a brief final response (for example, Task completed.) and end the conversation without any further tool calls.
-
-## Task
-{metadata['problem_statement']}"""
-    return [{"role": "user", "content": prompt}]
-
-
 def build_rows(root: Path) -> list[dict]:
     tools = build_tool_catalog(root)
     rows = []
@@ -88,11 +66,11 @@ def build_rows(root: Path) -> list[dict]:
             "weekday": config["weekday"],
             "time": config["time"],
             "problem_statement": config["task"],
+            "tools": tools,
         }
-        prompt = build_prompt(metadata, tools)
         rows.append({
             "data_source": "officebench",
-            "prompt": prompt,
+            "prompt": [{"role": "user", "content": metadata["problem_statement"]}],
             "extra_info": {
                 "tools_kwargs": {"task": {"name": "officebench", "metadata": metadata}}
             },
@@ -126,6 +104,8 @@ def split_rows(rows: list[dict], val_ratio: float, seed: int) -> tuple[list[dict
 
 
 def main() -> None:
+    from datasets import Dataset
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--officebench-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)

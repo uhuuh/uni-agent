@@ -2,6 +2,9 @@
 import re
 from pathlib import Path
 
+from uni_agent.sandbox import ExecResult
+from uni_agent.sandbox.agent_dx import AgentDxSandbox
+
 from ..base import Task, TaskConfig, TaskResult
 from ..registry import register_task
 from .reward import evaluate
@@ -47,9 +50,23 @@ class OfficeBenchTaskConfig(TaskConfig):
     officebench_root: str
 
 
+class OfficeBenchSandbox(AgentDxSandbox):
+    def _result(self, result, command_id=None):
+        status = getattr(result, "status", None)
+        # A confirmed timeout can also carry truncated output.
+        if getattr(status, "value", status) == "TIMED_OUT":
+            return ExecResult(-1, "", "Agent DX command execution timed out")
+        return super()._result(result, command_id)
+
+
 @register_task("officebench")
 class OfficeBenchTask(Task):
     config_model = OfficeBenchTaskConfig
+
+    def build_sandbox(self):
+        if self.config.sandbox.provider == "agent_dx":
+            return OfficeBenchSandbox.from_config(self.config.sandbox)
+        return super().build_sandbox()
 
     async def run(self) -> TaskResult:
         cfg = self.config

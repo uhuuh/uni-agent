@@ -14,7 +14,7 @@ exec > >(tee -a "$RUN_DIR/run.log") 2>&1
 export OFFICEBENCH_IMAGE="${OFFICEBENCH_IMAGE:-officebench}"
 export OFFICEBENCH_TAG="${OFFICEBENCH_TAG:-0.1}"
 export JIUWENSWARM_IMAGE="${JIUWENSWARM_IMAGE:-jiuwenswarm}"
-export JIUWENSWARM_TAG="${JIUWENSWARM_TAG:-0.2}"
+export JIUWENSWARM_TAG="${JIUWENSWARM_TAG:-0.3}"
 
 # Run image and container host the training process.
 RUN_CONTAINER="${RUN_CONTAINER:-${CONTAINER:-hzk-office-bench}}"
@@ -67,11 +67,8 @@ prepare_jiuwenswarm_image
 prepare_run_container
 docker exec "$RUN_CONTAINER" ray stop --force
 
-if [[ ! -f "$RUN_DIR/data/officebench_train.parquet" || ! -f "$RUN_DIR/data/officebench_val.parquet" ||
-      "$REPO_ROOT/uni_agent/tasks/officebench/preprocess.py" -nt "$RUN_DIR/data/officebench_train.parquet" ]]; then
-    docker exec "$RUN_CONTAINER" python3 -m uni_agent.tasks.officebench.preprocess \
-        --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
-fi
+docker exec "$RUN_CONTAINER" python3 -m uni_agent.tasks.officebench.preprocess \
+    --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
 
 exec docker exec -i \
     -e RUN_DIR="$RUN_DIR" \

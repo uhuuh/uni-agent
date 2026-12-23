@@ -56,7 +56,7 @@ to the office CLI.
 `task_config.yaml` declares the benchmark image, Agent image mount,
 sandbox provider and Agent entrypoint. Both image references use the local
 Agent DX registry directly: `127.0.0.1:15000/officebench:0.1` and
-`127.0.0.1:15000/jiuwenswarm:0.2`. The task implementation and reward are
+`127.0.0.1:15000/jiuwenswarm:0.3`. The task implementation and reward are
 in `uni_agent/tasks/officebench/`. The training YAML references this task configuration through TASK_CONFIG.
 
 ## 5. Start training

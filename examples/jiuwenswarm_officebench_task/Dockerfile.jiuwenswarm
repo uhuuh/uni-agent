@@ -10,7 +10,7 @@
 # glibc versions (built against older glibc, forward-compatible).
 #
 # Build:
-#   docker build -f Dockerfile.jiuwenswarm -t jiuwenswarm:0.2 .
+#   docker build -f Dockerfile.jiuwenswarm -t jiuwenswarm:0.3 .
 #
 # The openjiuwen dependency is a git dep from gitcode.com, so the builder
 # stage needs git + network access.

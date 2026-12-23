@@ -5,11 +5,12 @@
     image: 127.0.0.1:15000/officebench:0.1
     runtime_timeout: 1800
     image_mounts:
-      - image: 127.0.0.1:15000/jiuwenswarm:0.2
+      - image: 127.0.0.1:15000/jiuwenswarm:0.3
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       env:
         JWS_MAX_ITERATIONS: "20"
+        JWS_MAX_CONSECUTIVE_TOOL_CALLS: "5"
       proxy_port: 38197
       cpu: 2000
       memory: 4096
@@ -21,3 +22,22 @@
     name: jiuwenswarm
     run_timeout: 600
     tool_script: /opt/jiuwenswarm/bin/run_agent.sh
+  prompt_template:
+    - role: user
+      content: |-
+        Today is {date} ({weekday}). The current time is {time}. You are an AI assistant for user {username}.
+        You can help solve the task step by step.
+        You can interact with an operation system and use apps to solve the task.
+        You can find files for your task in /testbed/data. If you don't know the filenames, use the shell tool to list the directory.
+
+        You have following apps installed in the system:
+        {tools}
+
+        Use your shell tool to run the office commands. Replace placeholders with actual values and quote arguments containing spaces. Run office APP ACTION -- --help for the exact arguments, including optional parameters.
+        Local email accounts are stored under /testbed/emails, and calendars under /testbed/calendar.
+        Complete the requested changes and verify the final files efficiently.
+        When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.
+        Once the task is complete and answer.txt has been written, return a brief final response (for example, Task completed.) and end the conversation without any further tool calls.
+
+        ## Task
+        {problem_statement}
