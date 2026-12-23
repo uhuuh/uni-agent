@@ -8,6 +8,7 @@ export TASK_CONFIG="${TASK_CONFIG:-$HERE/task_config.yaml}"
 CONFIG="$(realpath "${1:?Usage: run_train.sh TRAIN_CONFIG.yaml}")"
 export RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
+export TRACKIO_DIR="$RUN_DIR/trackio"
 
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
 IFS=, read -ra DEVICES <<< "$CUDA_VISIBLE_DEVICES"

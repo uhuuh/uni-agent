@@ -37,6 +37,7 @@ trainer:
   experiment_name: officebench
   logger:
   - console
+  - trackio
   val_before_train: false
   save_freq: -1
   test_freq: -1
@@ -44,7 +45,7 @@ trainer:
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: 1
   n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
-  total_training_steps: 10
+  total_training_steps: ${oc.decode:${oc.env:TRAIN_STEPS,10}}
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
 transfer_queue:
@@ -141,7 +142,7 @@ actor_rollout_ref:
       lr: 1.0e-06
       weight_decay: 0.1
       lr_scheduler_type: constant
-    use_kl_loss: true
+    use_kl_loss: false
     kl_loss_coef: 0.0
     loss_agg_mode: seq-mean-token-mean
     policy_loss:

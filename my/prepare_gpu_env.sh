@@ -30,7 +30,7 @@ uv pip install --python "$(command -v python3)" --index-url "$PIP_INDEX_URL" \
     onnx onnxscript nvdlfw-inspect ninja cmake packaging \
     "$WHEELS"/megatron_core-0.19.2-*.whl flash-linear-attention==0.5.2 \
     megatron-energon==7.4.1 nvidia-modelopt==0.44.0 \
-    "wandb==0.29.0"
+    "wandb==0.29.0" "trackio==0.47.1"
 
 # verl's lock intentionally ignores Megatron-Bridge's conflicting optional pins.
 python3 -m pip install --no-deps "$WHEELS"/megatron_bridge-0.6.2-py3-none-any.whl

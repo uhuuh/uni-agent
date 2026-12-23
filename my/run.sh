@@ -14,7 +14,7 @@ exec > >(tee -a "$RUN_DIR/run.log") 2>&1
 export OFFICEBENCH_IMAGE="${OFFICEBENCH_IMAGE:-officebench}"
 export OFFICEBENCH_TAG="${OFFICEBENCH_TAG:-0.1}"
 export JIUWENSWARM_IMAGE="${JIUWENSWARM_IMAGE:-jiuwenswarm}"
-export JIUWENSWARM_TAG="${JIUWENSWARM_TAG:-0.3}"
+export JIUWENSWARM_TAG="${JIUWENSWARM_TAG:-0.4}"
 
 # Run image and container host the training process.
 RUN_CONTAINER="${RUN_CONTAINER:-${CONTAINER:-hzk-office-bench}}"
@@ -72,6 +72,6 @@ docker exec "$RUN_CONTAINER" python3 -m uni_agent.tasks.officebench.preprocess \
 
 exec docker exec -i \
     -e RUN_DIR="$RUN_DIR" \
-    -e PROMPT_LENGTH -e RESPONSE_LENGTH -e TRAIN_SP -e TASK_CONFIG -e RAY_memory_usage_threshold \
+    -e PROMPT_LENGTH -e RESPONSE_LENGTH -e TRAIN_SP -e TRAIN_STEPS -e TASK_CONFIG -e RAY_memory_usage_threshold \
     -e CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}" \
     "$RUN_CONTAINER" bash "$EXAMPLE_DIR/run_train.sh" "${1:-$EXAMPLE_DIR/train.yaml}"
