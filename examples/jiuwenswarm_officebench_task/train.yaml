@@ -29,13 +29,13 @@ trainer:
   experiment_name: officebench
   logger:
   - console
-  - trackio
+  - rl_insight
   val_before_train: false
   save_freq: -1
   test_freq: -1
   total_epochs: 10
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
-  nnodes: 1
+  nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,2}}
   n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
   total_training_steps: ${oc.decode:${oc.env:TRAIN_STEPS,10}}
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
@@ -179,7 +179,7 @@ data:
   max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,8192}}
   train_max_samples: 80
   val_max_samples: 2
-  train_batch_size: 4
+  train_batch_size: ${oc.decode:${oc.env:TRAIN_BATCH_SIZE,8}}
   val_batch_size: 500
 algorithm:
   adv_estimator: grpo

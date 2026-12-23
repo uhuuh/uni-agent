@@ -163,7 +163,8 @@ start() {
         echo "Agent DX is not deployed: run $0 deploy first." >&2
         return 1
     fi
-    if ! curl -fsS --max-time 2 "http://$ADX_REGISTRY/v2/" >/dev/null 2>&1; then
+    source "$ADX_ROOT/agent_dx.env"
+    if [[ "${ADX_ROLE:-standalone}" != worker ]] && ! curl -fsS --max-time 2 "http://$ADX_REGISTRY/v2/" >/dev/null 2>&1; then
         nohup "$ADX_ROOT/registry-bin/registry" serve "$ADX_ROOT/registry-config.yaml" >"$ADX_ROOT/registry.log" 2>&1 </dev/null &
         echo $! >"$ADX_ROOT/registry.pid"
     fi
@@ -178,10 +179,10 @@ start() {
         echo $! >"$ADX_ROOT/sandboxd.pid"
     fi
 
-    if ! curl -fsS --max-time 2 http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+    if ! "$ADX_ROOT/bin/adxctl" -c "$ADX_ROOT/install/config/deployment.yaml" status >/dev/null 2>&1; then
         nohup "$ADX_ROOT/bin/adxctl" -c "$ADX_ROOT/install/config/deployment.yaml" run >"$ADX_ROOT/adx-supervisor.log" 2>&1 </dev/null &
     fi
-    wait_http http://127.0.0.1:8080/healthz
+    wait_http "http://$ADX_SERVER_ADDRESS/healthz"
 }
 
 stop_service() {

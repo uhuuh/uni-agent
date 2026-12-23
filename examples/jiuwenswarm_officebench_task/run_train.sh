@@ -8,7 +8,7 @@ export TASK_CONFIG="${TASK_CONFIG:-$HERE/task_config.yaml}"
 CONFIG="$(realpath "${1:?Usage: run_train.sh TRAIN_CONFIG.yaml}")"
 export RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
-export TRACKIO_DIR="$RUN_DIR/trackio"
+export RL_INSIGHT_SERVER_URL="${RL_INSIGHT_SERVER_URL:-http://192.168.0.120:18180}"
 
 source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"

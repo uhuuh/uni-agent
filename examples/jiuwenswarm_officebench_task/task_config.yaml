@@ -2,12 +2,13 @@
   officebench_root: ../OfficeBench
   sandbox:
     provider: agent_dx
-    image: 127.0.0.1:15000/officebench:0.1
+    image: 192.168.0.120:15000/officebench:0.1
     runtime_timeout: 1800
     image_mounts:
-      - image: 127.0.0.1:15000/jiuwenswarm:0.4
+      - image: 192.168.0.120:15000/jiuwenswarm:0.4
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
+      runtime: runsc
       env:
         JWS_MAX_ITERATIONS: "20"
         JWS_MAX_CONSECUTIVE_TOOL_CALLS: "5"
