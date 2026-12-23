@@ -56,7 +56,7 @@ prepare_jiuwenswarm_image() {
 
 prepare_run_container() {
     if docker container inspect "$RUN_CONTAINER" >/dev/null 2>&1; then
-        docker start "$RUN_CONTAINER" >/dev/null
+        docker restart "$RUN_CONTAINER" >/dev/null
     else
         docker run -d --name "$RUN_CONTAINER" --entrypoint bash \
             --privileged --network host --ipc host --security-opt label=disable \
