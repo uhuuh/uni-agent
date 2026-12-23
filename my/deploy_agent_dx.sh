@@ -10,9 +10,9 @@ ADX_ROOT="$(realpath -m "$ADX_ROOT")"
 ADX_DOWNLOAD_DIR="$(realpath -m "$ADX_DOWNLOAD_DIR")"
 ADX_REGISTRY="${ADX_REGISTRY:-127.0.0.1:15000}"
 ADX_RUNTIME_ROOT="${ADX_RUNTIME_ROOT:-/run/hzk-officebench-adx/root}"
-ADX_ARCH="${ADX_ARCH:-amd64}"
-ADX_TARGET="${ADX_TARGET:-x86_64-unknown-linux-gnu}"
-GVISOR_SHA="${GVISOR_SHA:-427e78daf83d784c52527312f196baf991b73f9eb4daf9e69e474eb82650dc26}"
+ADX_ARCH="${ADX_ARCH:-arm64}"
+ADX_TARGET="${ADX_TARGET:-aarch64-unknown-linux-gnu}"
+GVISOR_SHA="${GVISOR_SHA:-4a8d5ec86c1e7ced8aee8960362aa53897c69dfc19e14518dce4aba78fc95e1b}"
 ADX_RELEASE_MANIFEST_URL="${ADX_RELEASE_MANIFEST_URL:-https://agent-dx.obs.cn-southwest-2.myhuaweicloud.com/adx/daily/master/linux/$ADX_ARCH/manifest.json}"
 
 download() {

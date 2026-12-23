@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -e
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export REPO_ROOT="$(cd "$HERE/../.." && pwd)"
@@ -10,27 +10,29 @@ export RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
 export TRACKIO_DIR="$RUN_DIR/trackio"
 
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
-IFS=, read -ra DEVICES <<< "$CUDA_VISIBLE_DEVICES"
+source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
+export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"
+IFS=, read -ra DEVICES <<< "$ASCEND_RT_VISIBLE_DEVICES"
 export DEVICE_COUNT="${#DEVICES[@]}"
 
 ADX_ENV_FILE="${ADX_ENV_FILE:-$ROOT/data/agent-dx/agent_dx.env}"
 if [[ -f "$ADX_ENV_FILE" ]]; then
     source "$ADX_ENV_FILE"
 fi
+set -euo pipefail
 export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl:${PYTHONPATH:-}"
 export VLLM_USE_V1=1 RAY_DEDUP_LOGS=0 TRANSFER_QUEUE_ENABLE=1 PYTHONUNBUFFERED=1
 export RAY_ADDRESS="${RAY_ADDRESS:-127.0.0.1:26776}"
 
 export PROMPT_LENGTH="${PROMPT_LENGTH:-24576}"
-export RESPONSE_LENGTH="${RESPONSE_LENGTH:-16384}"
+export RESPONSE_LENGTH="${RESPONSE_LENGTH:-8192}"
 export TRAIN_SP="${TRAIN_SP:-4}"
 export MAX_MODEL_LEN=$((PROMPT_LENGTH + RESPONSE_LENGTH))
 export PPO_MAX_TOKEN_LEN=$((MAX_MODEL_LEN / TRAIN_SP))
 
 cd "$REPO_ROOT"
 if ! timeout 5 ray status --address "$RAY_ADDRESS" &>/dev/null; then
-    ray start --head --port="${RAY_ADDRESS##*:}" --num-gpus="$DEVICE_COUNT" \
+    ray start --head --port="${RAY_ADDRESS##*:}" --resources="{\"NPU\":$DEVICE_COUNT}" \
         --dashboard-port=28270 --dashboard-host=127.0.0.1 \
         --object-store-memory=17179869184 --temp-dir=/dev/shm/hzk-officebench-ray --disable-usage-stats
 fi

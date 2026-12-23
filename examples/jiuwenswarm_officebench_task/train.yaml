@@ -13,14 +13,6 @@ ray_kwargs:
       env_vars:
         NCCL_P2P_DISABLE: '1'
         NCCL_SHM_DISABLE: '1'
-        NCCL_CUMEM_ENABLE: '0'
-        NCCL_CUMEM_HOST_ENABLE: '0'
-        NCCL_IB_DISABLE: '1'
-        NCCL_SOCKET_IFNAME: '=ens42f0'
-        NCCL_DEBUG: INFO
-        NCCL_DEBUG_SUBSYS: INIT,NET,BOOTSTRAP
-        NVTE_DEBUG: '0'
-        NVTE_DEBUG_LEVEL: '0'
         SANDBOX_NAME_PREFIX: officebench-
         TRANSFER_QUEUE_ENABLE: ''
 trainer:
@@ -32,7 +24,7 @@ trainer:
       parameter_sync_step: 4
     colocate_async:
       num_warmup_batches: 0
-  device: cuda
+  device: npu
   project_name: officebench
   experiment_name: officebench
   logger:
@@ -63,7 +55,7 @@ actor_rollout_ref:
     prompt_length: ${data.max_prompt_length}
     response_length: ${data.max_response_length}
     max_model_len: ${oc.decode:${oc.env:MAX_MODEL_LEN}}
-    max_num_batched_tokens: ${actor_rollout_ref.rollout.max_model_len}
+    max_num_batched_tokens: 8192
     enable_chunked_prefill: true
     enable_sleep_mode: true
     calculate_log_probs: true
@@ -84,7 +76,7 @@ actor_rollout_ref:
     n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
     tensor_model_parallel_size: 1
     data_parallel_size: 1
-    gpu_memory_utilization: 0.8
+    gpu_memory_utilization: 0.65
     disable_log_stats: false
     engine_kwargs:
       vllm:
@@ -152,7 +144,7 @@ actor_rollout_ref:
     use_remove_padding: true
     use_torch_compile: false
     fsdp_config:
-      fsdp_size: 8
+      fsdp_size: ${oc.decode:${oc.env:DEVICE_COUNT}}
       ulysses_sequence_parallel_size: ${oc.decode:${oc.env:TRAIN_SP,4}}
       param_offload: true
       optimizer_offload: true
@@ -166,7 +158,7 @@ actor_rollout_ref:
     log_prob_use_dynamic_bsz: true
     use_torch_compile: false
     fsdp_config:
-      fsdp_size: 8
+      fsdp_size: ${oc.decode:${oc.env:DEVICE_COUNT}}
       ulysses_sequence_parallel_size: ${actor_rollout_ref.actor.fsdp_config.ulysses_sequence_parallel_size}
       param_offload: true
       reshard_after_forward: true
@@ -184,7 +176,7 @@ data:
   trust_remote_code: true
   dataloader_num_workers: 4
   max_prompt_length: ${oc.decode:${oc.env:PROMPT_LENGTH,24576}}
-  max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,16384}}
+  max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,8192}}
   train_max_samples: 80
   val_max_samples: 2
   train_batch_size: 4
