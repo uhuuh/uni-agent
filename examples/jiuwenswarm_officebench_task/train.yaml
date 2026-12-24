@@ -46,7 +46,7 @@ actor_rollout_ref:
     use_remove_padding: true
     enable_gradient_checkpointing: true
   rollout:
-    n: ${oc.decode:${oc.env:ROLLOUT_N,8}}
+    n: ${oc.decode:${oc.env:ROLLOUT_N,2}}
     name: vllm
     mode: async
     prompt_length: ${data.max_prompt_length}
@@ -65,7 +65,7 @@ actor_rollout_ref:
       top_p: 0.95
       top_k: -1
       do_sample: true
-      n: 1
+      n: 5
     checkpoint_engine:
       backend: nccl
       update_weights_bucket_megabytes: 2048

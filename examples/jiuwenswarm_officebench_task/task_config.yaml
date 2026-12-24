@@ -27,19 +27,8 @@
     - role: user
       content: |-
         Today is {date} ({weekday}). The current time is {time}. You are an AI assistant for user {username}.
-        You can help solve the task step by step.
-        You can interact with an operation system and use apps to solve the task.
-        You can find files for your task in /testbed/data. If you don't know the filenames, use the shell tool to list the directory.
+        Task files are in /testbed/data. Local email accounts are stored in /testbed/emails, and calendars in /testbed/calendar.
 
-        You have following apps installed in the system:
-        {app_introduction}
-
-        Choose one action at a time. Use your shell tool to run office APP --help for the chosen app's actions and arguments, then run office APP ACTION with the required arguments. Quote arguments containing spaces.
-        For the shell app, use your shell tool directly. For the llm app, answer or generate text yourself.
-        Local email accounts are stored under /testbed/emails, and calendars under /testbed/calendar.
-        Complete the requested changes and verify the final files efficiently.
-        When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.
-        Once the task is complete and answer.txt has been written, return a brief final response (for example, Task completed.) and end the conversation without any further tool calls.
-
-        ## Task
         {problem_statement}
+
+        When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.

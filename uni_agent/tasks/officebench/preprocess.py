@@ -1,34 +1,12 @@
 """Convert the local OfficeBench cases into Uni-Agent parquet datasets."""
 import argparse
-import ast
 import json
 import random
 from collections import defaultdict
 from pathlib import Path
 
 
-def read_assignment(path: Path, name: str) -> ast.expr:
-    # The upstream app descriptions are literals; reading them requires no Bench dependencies.
-    for node in ast.parse(path.read_text()).body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == name for target in node.targets
-        ):
-            return node.value
-    raise ValueError(f"{name} not found in {path}")
-
-
-def build_app_introduction(root: Path) -> str:
-    apps = root / "apps"
-    available_apps = read_assignment(apps / "__init__.py", "AVAILABLE_APPS")
-    introductions = [
-        ast.literal_eval(read_assignment(apps / module.id / "__init__.py", "INTRO"))
-        for module in available_apps.values
-    ]
-    return "\n".join(f" - {intro}" for intro in introductions)
-
-
 def build_rows(root: Path) -> list[dict]:
-    app_introduction = build_app_introduction(root)
     rows = []
     for path in sorted(root.glob("tasks/*/subtasks/*.json"),
                        key=lambda p: (*map(int, p.parents[1].name.split("-")), int(p.stem))):
@@ -43,7 +21,6 @@ def build_rows(root: Path) -> list[dict]:
             "weekday": config["weekday"],
             "time": config["time"],
             "problem_statement": config["task"],
-            "app_introduction": app_introduction,
         }
         rows.append({
             "data_source": "officebench",
