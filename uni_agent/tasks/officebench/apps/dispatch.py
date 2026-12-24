@@ -26,22 +26,34 @@ def required_fields(module):
 
 
 def tool_description(app, actions):
-    fields = set().union(*(required_fields(module) for module in actions.values()))
-    properties = {
-        "action": {"type": "string", "enum": list(actions)},
-        **{
-            name: {"type": "integer" if name in INDEX_FIELDS else "string"}
-            for name in sorted(fields)
+    action_fields = {action: required_fields(module) for action, module in actions.items()}
+    fields = set.union(*action_fields.values())
+    common_fields = set.intersection(*action_fields.values())
+    input_params = {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string", "enum": list(actions)},
+            **{
+                name: {"type": "integer" if name in INDEX_FIELDS else "string"}
+                for name in sorted(fields)
+            },
         },
+        "required": ["action", *sorted(common_fields)],
+        "additionalProperties": False,
     }
+    action_requirements = [
+        {
+            "if": {"properties": {"action": {"const": action}}},
+            "then": {"required": sorted(required - common_fields)},
+        }
+        for action, required in action_fields.items()
+        if required - common_fields
+    ]
+    if action_requirements:
+        input_params["allOf"] = action_requirements
     return {
         "description": "\n".join([AVAILABLE_APPS[app].INTRO, *(module.DEMO for module in actions.values())]),
-        "input_params": {
-            "type": "object",
-            "properties": properties,
-            "required": ["action"],
-            "additionalProperties": False,
-        },
+        "input_params": input_params,
     }
 
 

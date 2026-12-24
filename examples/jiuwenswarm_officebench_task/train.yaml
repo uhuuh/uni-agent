@@ -29,8 +29,8 @@ trainer:
   - rl_insight
   val_before_train: false
   save_freq: -1
-  test_freq: 10
-  total_epochs: 10
+  test_freq: 5
+  total_epochs: ${oc.decode:${oc.env:TRAIN_EPOCHS,10}}
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
   n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
@@ -68,7 +68,7 @@ actor_rollout_ref:
       top_p: 0.95
       top_k: -1
       do_sample: true
-      n: 5
+      n: 1
     checkpoint_engine:
       backend: nccl
       update_weights_bucket_megabytes: 2048
@@ -139,7 +139,7 @@ actor_rollout_ref:
     use_remove_padding: true
     use_torch_compile: false
     fsdp_config:
-      fsdp_size: ${oc.decode:${oc.env:DEVICE_COUNT}}
+      fsdp_size: ${oc.decode:${oc.env:FSDP_SIZE,${oc.env:DEVICE_COUNT}}}
       ulysses_sequence_parallel_size: ${oc.decode:${oc.env:TRAIN_SP,4}}
       param_offload: true
       optimizer_offload: true
@@ -153,7 +153,7 @@ actor_rollout_ref:
     log_prob_use_dynamic_bsz: true
     use_torch_compile: false
     fsdp_config:
-      fsdp_size: ${oc.decode:${oc.env:DEVICE_COUNT}}
+      fsdp_size: ${actor_rollout_ref.actor.fsdp_config.fsdp_size}
       ulysses_sequence_parallel_size: ${actor_rollout_ref.actor.fsdp_config.ulysses_sequence_parallel_size}
       param_offload: true
       reshard_after_forward: true

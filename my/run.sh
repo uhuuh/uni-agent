@@ -18,7 +18,7 @@ case "$mode" in
         export RAY_ADDRESS="$2" RUN_DIR="$3"
         export RAY_NODE_IP="$RAY_WORKER_IP"
         export ASCEND_RT_VISIBLE_DEVICES="${RAY_WORKER_NPUS:-$ASCEND_RT_VISIBLE_DEVICES}"
-        ADX_ENV_FILE="$RUN_DIR/private/agent_dx.env"
+        source /dev/stdin
         ;;
     *)
         echo "Configure my/config.sh and run bash my/run.sh." >&2
@@ -42,7 +42,8 @@ export TRAIN_NNODES="$RAY_NNODES"
 CONTAINER_ENV=(-e RUN_DIR -e TRAIN_NNODES -e RAY_ADDRESS -e RAY_NODE_IP -e RAY_DASHBOARD_PORT
     -e ASCEND_RT_VISIBLE_DEVICES -e CANN_ENV_FILE -e HCCL_SOCKET_IFNAME -e GLOO_SOCKET_IFNAME
     -e ADX_SERVER_ADDRESS -e ADX_GATEWAY_ADDRESS -e ADX_TOKEN -e ADX_TLS -e ADX_TLS_VERIFY
-    -e ADX_GATEWAY_TLS -e ADX_TUNNEL_SSL_VERIFY -e ADX_REGISTRY -e RL_INSIGHT_SERVER_URL)
+    -e ADX_GATEWAY_TLS -e ADX_TUNNEL_SSL_VERIFY -e ADX_REGISTRY -e RL_INSIGHT_SERVER_URL
+    -e TRAIN_STEPS -e TRAIN_EPOCHS -e TRAIN_BATCH_SIZE -e ROLLOUT_N -e FSDP_SIZE)
 if [[ "$(docker inspect -f '{{.State.Running}}' "$RUN_CONTAINER" 2>/dev/null)" != true ]]; then
     echo "Run bash my/install.sh to prepare the training container first." >&2
     exit 1
@@ -54,6 +55,7 @@ if [[ "$mode" == worker ]]; then
 fi
 
 exec > >(tee -a "$RUN_DIR/run.log") 2>&1
+printf "Run directory: %s\n" "$RUN_DIR"
 
 if ! officebench_adx_ready || ! curl -fsS --max-time 5 "$RL_INSIGHT_SERVER_URL/healthz" >/dev/null; then
     echo "Agent DX or RL Insight is unavailable. Run bash my/install.sh to prepare services." >&2
@@ -61,6 +63,8 @@ if ! officebench_adx_ready || ! curl -fsS --max-time 5 "$RL_INSIGHT_SERVER_URL/h
 fi
 
 if [[ "$RAY_NNODES" == 2 ]]; then
+    # mktemp masks the inherited NAS ACL until group access is restored.
+    chmod g+rwx "$RUN_DIR"
     IFS=, read -ra head_devices <<< "$ASCEND_RT_VISIBLE_DEVICES"
     IFS=, read -ra worker_devices <<< "${RAY_WORKER_NPUS:-$ASCEND_RT_VISIBLE_DEVICES}"
     if (( ${#head_devices[@]} != ${#worker_devices[@]} )); then
@@ -71,17 +75,6 @@ if [[ "$RAY_NNODES" == 2 ]]; then
         echo "Set ADX_ENV_FILE to a client configuration reachable from both training hosts." >&2
         exit 1
     fi
-    ADX_ENV_FILE="$RUN_DIR/private/agent_dx.env"
-    (
-        umask 077
-        mkdir -p "$RUN_DIR/private"
-        for name in ADX_SERVER_ADDRESS ADX_GATEWAY_ADDRESS ADX_TOKEN ADX_TLS ADX_TLS_VERIFY \
-            ADX_GATEWAY_TLS ADX_TUNNEL_SSL_VERIFY ADX_REGISTRY; do
-            if [[ -v "$name" ]]; then
-                printf 'export %s=%q\n' "$name" "${!name}"
-            fi
-        done >"$ADX_ENV_FILE"
-    )
 fi
 
 docker exec -w "$REPO_ROOT" "$RUN_CONTAINER" python3 -m uni_agent.tasks.officebench.preprocess \
@@ -93,7 +86,14 @@ docker exec "${CONTAINER_ENV[@]}" \
 if [[ "$RAY_NNODES" == 2 ]]; then
     printf -v worker_cmd 'cd %q && bash my/run.sh worker %q %q' \
         "$REPO_ROOT" "$RAY_ADDRESS" "$RUN_DIR"
-    ssh -o BatchMode=yes -p "$RAY_WORKER_SSH_PORT" "root@$RAY_WORKER_IP" "$worker_cmd"
+    {
+        for name in ADX_SERVER_ADDRESS ADX_GATEWAY_ADDRESS ADX_TOKEN ADX_TLS ADX_TLS_VERIFY \
+            ADX_GATEWAY_TLS ADX_TUNNEL_SSL_VERIFY ADX_REGISTRY; do
+            if [[ -v "$name" ]]; then
+                printf 'export %s=%q\n' "$name" "${!name}"
+            fi
+        done
+    } | ssh -o BatchMode=yes -p "$RAY_WORKER_SSH_PORT" "root@$RAY_WORKER_IP" "$worker_cmd"
 fi
 
 exec docker exec -i "${CONTAINER_ENV[@]}" \

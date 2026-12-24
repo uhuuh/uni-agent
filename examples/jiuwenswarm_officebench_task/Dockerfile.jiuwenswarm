@@ -10,7 +10,7 @@
 # glibc versions (built against older glibc, forward-compatible).
 #
 # Build:
-#   docker build -f Dockerfile.jiuwenswarm -t jiuwenswarm:0.5 .
+#   docker build -f Dockerfile.jiuwenswarm -t jiuwenswarm:0.7 .
 #
 # The openjiuwen dependency is a git dep from gitcode.com, so the builder
 # stage needs git + network access.
@@ -43,6 +43,10 @@ RUN wget -q \
 RUN /opt/jiuwenswarm/bin/pip install --no-cache-dir \
     ${PIP_INDEX_URL:+-i ${PIP_INDEX_URL}} \
     "workswarm==${WORKSWARM_VERSION}" "filelock==3.32.7"
+
+# Replace the old list_files recommendation with the deferred tool calling sequence.
+RUN sed -i 's|To search for files use glob or list_files instead of find or ls|For a deferred tool, first call tool_search, then execute it through tool_call. For example, after finding list_files, call tool_call with name=list_files and args.path=/testbed/data.|' \
+    /opt/jiuwenswarm/lib/python3.12/site-packages/jiuwenswarm/agents/harness/code/prompt/code_prompt_builder.py
 
 # Copy the in-sandbox runner script
 COPY run_agent.sh /opt/jiuwenswarm/bin/run_agent.sh

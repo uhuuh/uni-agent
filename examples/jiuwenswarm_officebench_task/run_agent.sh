@@ -50,14 +50,8 @@ def patch(cfg):
     # that probe's image trajectory breaks the rollout.
     cfg["react"]["enable_read_image_multimodal"] = False
     cfg["react"]["enable_task_loop"] = False
-    cfg["react"]["max_iterations"] = int(os.environ.get("JWS_MAX_ITERATIONS", "20"))
-    rail = cfg["execution_guard"]["model_anomaly_detection_rail"]
-    rail["enabled"] = True
-    rail["tool_loop_compact"].update(
-        enabled=True,
-        consecutive_threshold=int(os.environ.get("JWS_MAX_CONSECUTIVE_TOOL_CALLS", "5")),
-        bailout_threshold=1,
-    )
+    cfg["react"]["max_iterations"] = sys.maxsize
+    cfg["execution_guard"]["model_anomaly_detection_rail"]["tool_loop_compact"]["enabled"] = False
 
 yaml = YAML()
 yaml.preserve_quotes = True
@@ -93,18 +87,48 @@ EOF
 # task repo from shadowing a sidecar dependency at import time.
 if ! (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
   ( cd "$JWS_WS" && exec nohup jiuwenswarm-app ) </dev/null >"$JWS_WS/logs/startup.log" 2>&1 &
-  for i in $(seq 1 660); do
-    if (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
-      echo "[ok] gateway ready on :$GATEWAY_PORT" >&2
-      break
-    fi
-    if [ "$i" -eq 660 ]; then
-      echo "[error] gateway timeout; startup.log tail:" >&2
-      tail -40 "$JWS_WS/logs/startup.log" >&2
-      exit 3
-    fi
-    sleep 1
-  done
+fi
+
+# TCP listening does not guarantee the TUI WebSocket is ready for the CLI.
+if ! "$TOOL_BIN/python3.12" -P - "$GATEWAY_PORT" <<'PY'
+import asyncio
+import json
+import sys
+
+from jiuwenswarm.cli.gateway_client import _connect_ws
+from websockets.exceptions import WebSocketException
+
+
+async def wait_for_gateway(url):
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 660
+    while loop.time() < deadline:
+        stage = "WebSocket handshake"
+        socket = None
+        try:
+            async with asyncio.timeout(min(5, deadline - loop.time())):
+                socket = await _connect_ws(url)
+                stage = "connection.ack"
+                frame = json.loads(await socket.recv())
+                if (frame.get("type"), frame.get("event")) != ("event", "connection.ack"):
+                    raise ValueError(f"unexpected frame: {frame.get('type')}/{frame.get('event')}")
+        except (TimeoutError, OSError, ValueError, WebSocketException) as exc:
+            print(f"[wait] gateway {stage}: {type(exc).__name__} {exc}", file=sys.stderr)
+        else:
+            print("[ok] gateway TUI acknowledged the connection", file=sys.stderr)
+            return
+        finally:
+            if socket is not None:
+                await socket.close()
+        await asyncio.sleep(1)
+    raise SystemExit("Gateway did not acknowledge a TUI connection within 660 seconds")
+
+
+asyncio.run(wait_for_gateway(f"ws://127.0.0.1:{sys.argv[1]}/tui"))
+PY
+then
+    tail -40 "$JWS_WS/logs/startup.log" >&2
+    exit 3
 fi
 
 # Run CLI; emit a failure JSON when its output carries no "ok", so stdout always

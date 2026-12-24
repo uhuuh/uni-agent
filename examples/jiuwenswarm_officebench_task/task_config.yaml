@@ -5,13 +5,10 @@
     image: officebench:0.1
     runtime_timeout: 1800
     image_mounts:
-      - image: jiuwenswarm:0.5
+      - image: jiuwenswarm:0.7
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       runtime: runsc
-      env:
-        JWS_MAX_ITERATIONS: "20"
-        JWS_MAX_CONSECUTIVE_TOOL_CALLS: "5"
       proxy_port: 38197
       cpu: 2000
       memory: 4096
