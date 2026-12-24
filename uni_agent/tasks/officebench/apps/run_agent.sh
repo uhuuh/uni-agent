@@ -4,9 +4,10 @@ jiuwenswarm() {
     # The server clears legacy Harness activation during startup.
     /opt/jiuwenswarm/bin/python3.12 -P /apps/jiuwenswarm/register.py || return
 
-    local attempt status
+    local prompt attempt status
+    prompt=$(cat)
     for attempt in 1 2 3; do
-        command jiuwenswarm "$@" && return 0
+        printf '%s' "$prompt" | command jiuwenswarm "$@" && return 0
         status=$?
         # CLI exit 3 occurs before it sends the chat request.
         if (( status != 3 || attempt == 3 )); then
