@@ -49,6 +49,6 @@ if [[ "$target" != jiuwenswarm ]]; then
 fi
 if [[ "$target" != officebench ]]; then
     build_image Dockerfile.jiuwenswarm "$HERE" \
-        "${JIUWENSWARM_IMAGE:-jiuwenswarm}:${JIUWENSWARM_TAG:-0.4}" \
+        "${JIUWENSWARM_IMAGE:-jiuwenswarm}:${JIUWENSWARM_TAG:-0.5}" \
         --build-arg "PBS_ARCH=${PBS_ARCH:-$(uname -m)}"
 fi

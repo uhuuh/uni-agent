@@ -11,6 +11,8 @@ ray_kwargs:
     address: auto
     runtime_env:
       env_vars:
+        # Ray maps each physical NPU to logical device 0 in its worker.
+        RAY_EXPERIMENTAL_NOSET_ASCEND_RT_VISIBLE_DEVICES: ''
         NCCL_P2P_DISABLE: '1'
         NCCL_SHM_DISABLE: '1'
         SANDBOX_NAME_PREFIX: officebench-

@@ -5,7 +5,7 @@
     image: officebench:0.1
     runtime_timeout: 1800
     image_mounts:
-      - image: jiuwenswarm:0.4
+      - image: jiuwenswarm:0.5
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       runtime: runsc

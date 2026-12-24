@@ -10,7 +10,7 @@
 # glibc versions (built against older glibc, forward-compatible).
 #
 # Build:
-#   docker build -f Dockerfile.jiuwenswarm -t jiuwenswarm:0.4 .
+#   docker build -f Dockerfile.jiuwenswarm -t jiuwenswarm:0.5 .
 #
 # The openjiuwen dependency is a git dep from gitcode.com, so the builder
 # stage needs git + network access.
@@ -42,7 +42,7 @@ RUN wget -q \
 # Match upstream: filelock 4.0.2+ requires the acquiring asyncio task to release the lock.
 RUN /opt/jiuwenswarm/bin/pip install --no-cache-dir \
     ${PIP_INDEX_URL:+-i ${PIP_INDEX_URL}} \
-    "workswarm==${WORKSWARM_VERSION}" "filelock>=3.25.0,<4"
+    "workswarm==${WORKSWARM_VERSION}" "filelock==3.32.7"
 
 # Copy the in-sandbox runner script
 COPY run_agent.sh /opt/jiuwenswarm/bin/run_agent.sh

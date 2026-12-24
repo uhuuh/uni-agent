@@ -33,8 +33,7 @@ officebench_ascend_env() {
 }
 
 officebench_site() {
-    RUN_CONTAINER="${RUN_CONTAINER:-${CONTAINER:-hzk-office-bench-vllm030}}"
-    RAY_NNODES="${RAY_NNODES:-${RAY_WORKER_IP:+2}}"
+    RAY_NNODES="${RAY_WORKER_IP:+2}"
     RAY_NNODES="${RAY_NNODES:-1}"
     export RAY_NODE_IP="${RAY_NODE_IP:-$(ip -4 route get "${RAY_WORKER_IP:-1.1.1.1}" |
         awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i+1); exit}}')}"

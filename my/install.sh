@@ -8,12 +8,16 @@ EXAMPLE_DIR="$REPO_ROOT/examples/jiuwenswarm_officebench_task"
 export REPO_ROOT ROOT
 source "$MY_DIR/config.sh"
 
-mode="${1:-}"
-if [[ "$mode" == worker ]]; then
-    shift
-fi
-train_config="$(realpath "${1:-$EXAMPLE_DIR/train.yaml}")"
-RUN_IMAGE="${RUN_IMAGE:-${CONTAINER_IMAGE:-${IMAGE:-quay.io/ascend/vllm-ascend:v0.30.0.post2-openeuler}}}"
+mode="${1:-head}"
+case "$mode" in
+    head) ;;
+    worker) ADX_SDK_WHEEL="${2:-}" ;;
+    *)
+        echo "Configure my/config.sh and run bash my/install.sh." >&2
+        exit 2
+        ;;
+esac
+
 source "$MY_DIR/script/officebench_env.sh"
 officebench_site
 
@@ -41,9 +45,6 @@ prepare_agent_dx() {
 
 prepare_images() {
     local registry="$ADX_REGISTRY"
-    if [[ "${TASK_CONFIG:-$EXAMPLE_DIR/task_config.yaml}" != "$EXAMPLE_DIR/task_config.yaml" ]]; then
-        return
-    fi
     if [[ "$registry" != 127.0.0.1:15000 && "$registry" != "$RAY_NODE_IP:15000" ]]; then
         return
     fi
@@ -99,9 +100,6 @@ prepare_run_container() {
 }
 
 prepare_model() {
-    if [[ "$train_config" != "$EXAMPLE_DIR/train.yaml" ]]; then
-        return
-    fi
     docker exec -i -e HF_TOKEN -e HF_ENDPOINT "$RUN_CONTAINER" python3 - "$ROOT/data/Qwen3.5-4B" <<'PYTHON'
 import json
 import sys
@@ -156,9 +154,6 @@ if [[ "$mode" == worker ]]; then
     exit 0
 fi
 
-if [[ "$RAY_NNODES" == 2 ]]; then
-    : "${RAY_WORKER_IP:?Set RAY_WORKER_IP for a two-node run}"
-fi
 prepare_agent_dx
 prepare_images
 prepare_run_container
@@ -166,11 +161,9 @@ prepare_model
 prepare_rl_insight
 
 if [[ "$RAY_NNODES" == 2 ]]; then
-    printf -v worker_cmd 'cd %q && env %q %q %q %q %q %q bash my/install.sh worker' \
-        "$REPO_ROOT" "RUN_CONTAINER=$RUN_CONTAINER" "RUN_IMAGE=$RUN_IMAGE" \
-        "RAY_NODE_IP=$RAY_WORKER_IP" "ADX_SDK_WHEEL=${ADX_SDK_WHEEL:-}" \
-        "ADX_SDK_DIR=${ADX_SDK_DIR:-}" "ASCEND_RT_VISIBLE_DEVICES=$RAY_WORKER_NPUS"
-    ssh -o BatchMode=yes -p "${RAY_WORKER_SSH_PORT:-22}" "root@$RAY_WORKER_IP" "$worker_cmd"
+    printf -v worker_cmd 'cd %q && bash my/install.sh worker %q' \
+        "$REPO_ROOT" "${ADX_SDK_WHEEL:-}"
+    ssh -o BatchMode=yes -p "$RAY_WORKER_SSH_PORT" "root@$RAY_WORKER_IP" "$worker_cmd"
 fi
 
 echo "OfficeBench environment prepared."
