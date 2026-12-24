@@ -4,7 +4,6 @@ set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 export ROOT="$(cd "$REPO_ROOT/.." && pwd)"
-export TASK_CONFIG="${TASK_CONFIG:-$HERE/task_config.yaml}"
 CONFIG="$(realpath "${1:?Usage: run_train.sh TRAIN_CONFIG.yaml}")"
 export RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
@@ -21,15 +20,9 @@ if [[ -f "$ADX_ENV_FILE" ]]; then
 fi
 set -euo pipefail
 export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl:${PYTHONPATH:-}"
-export VERL_USE_EXTERNAL_MODULES=examples.jiuwenswarm_officebench_task.ascend_patch
+export VERL_USE_EXTERNAL_MODULES=examples.jiuwenswarm_officebench_task.ascend_patch,examples.jiuwenswarm_officebench_task.config_resolvers
 export VLLM_USE_V1=1 RAY_DEDUP_LOGS=0 TRANSFER_QUEUE_ENABLE=1 PYTHONUNBUFFERED=1
 export RAY_ADDRESS="${RAY_ADDRESS:-127.0.0.1:26776}"
-
-export PROMPT_LENGTH="${PROMPT_LENGTH:-24576}"
-export RESPONSE_LENGTH="${RESPONSE_LENGTH:-8192}"
-export TRAIN_SP="${TRAIN_SP:-4}"
-export MAX_MODEL_LEN=$((PROMPT_LENGTH + RESPONSE_LENGTH))
-export PPO_MAX_TOKEN_LEN=$((MAX_MODEL_LEN / TRAIN_SP))
 
 cd "$REPO_ROOT"
 if ! timeout 5 ray status --address "$RAY_ADDRESS" &>/dev/null; then

@@ -46,12 +46,12 @@ actor_rollout_ref:
     use_remove_padding: true
     enable_gradient_checkpointing: true
   rollout:
-    n: ${oc.decode:${oc.env:ROLLOUT_N,2}}
+    n: ${oc.decode:${oc.env:ROLLOUT_N,8}}
     name: vllm
     mode: async
     prompt_length: ${data.max_prompt_length}
     response_length: ${data.max_response_length}
-    max_model_len: ${oc.decode:${oc.env:MAX_MODEL_LEN}}
+    max_model_len: ${officebench.add:${data.max_prompt_length},${data.max_response_length}}
     max_num_batched_tokens: 8192
     enable_chunked_prefill: true
     enable_sleep_mode: true
@@ -101,7 +101,7 @@ actor_rollout_ref:
           task:
             runner_fqn: uni_agent.framework.task_runner.run_task
             dispatch_mode: ray_task
-            max_concurrent_sessions: ${oc.decode:${oc.env:MAX_CONCURRENT_SESSIONS,16}}
+            max_concurrent_sessions: ${officebench.mul:${data.train_batch_size},${actor_rollout_ref.rollout.n}}
             session_timeout_seconds: 3600
             runner_kwargs:
               task_config_path: ${oc.env:TASK_CONFIG,${oc.env:REPO_ROOT}/examples/jiuwenswarm_officebench_task/task_config.yaml}
@@ -121,7 +121,7 @@ actor_rollout_ref:
     clip_ratio_c: 10.0
     ppo_mini_batch_size: ${data.train_batch_size}
     ppo_micro_batch_size_per_gpu: 1
-    ppo_max_token_len_per_gpu: ${oc.decode:${oc.env:PPO_MAX_TOKEN_LEN}}
+    ppo_max_token_len_per_gpu: ${officebench.floordiv:${actor_rollout_ref.rollout.max_model_len},${.fsdp_config.ulysses_sequence_parallel_size}}
     optim:
       lr: 1e-6
       weight_decay: 0.1
@@ -181,7 +181,7 @@ algorithm:
   rollout_correction:
     bypass_mode: true
   filter_groups:
-    enable: true
+    enable: false
     metric: reward
     max_inflight_gen_batches: 1
 reward:

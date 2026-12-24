@@ -13,6 +13,7 @@ from .reward import evaluate
 OFFICE_CLI = r'''#!/usr/bin/env python3
 """Expose the original OfficeBench app registry as a CLI."""
 import sys
+from inspect import Parameter, signature
 
 import fire
 
@@ -24,20 +25,34 @@ def main() -> None:
     # The Agent already supplies its own shell and model tools.
     applications = {name: actions for name, actions in AVAILABLE_ACTIONS.items()
                     if name not in {"shell", "llm"}}
-    if len(sys.argv) < 3 or sys.argv[1] == "--help":
-        print("Usage: office APP ACTION [--parameter value ...]")
-        for app, actions in applications.items():
-            print(f"\n{AVAILABLE_APPS[app].INTRO}")
-            for action, module in actions.items():
-                description = module.DEMO.partition("{")[0].rstrip(" :")
-                print(f"  office {app} {action}: {description}")
-        print("\nUse office APP ACTION -- --help for exact parameters.")
+    if len(sys.argv) == 1 or sys.argv[1] == "--help":
+        print("Usage: office APP --help | office APP ACTION [--parameter value ...]")
+        for app in applications:
+            print(f"  {AVAILABLE_APPS[app].INTRO}")
         return
 
-    app, action = sys.argv[1:3]
-    if app not in applications or action not in applications[app]:
+    app = sys.argv[1]
+    if app not in applications:
+        raise SystemExit(f"Unknown app: {app}")
+
+    actions = applications[app]
+    if len(sys.argv) == 2 or sys.argv[2] == "--help":
+        print(AVAILABLE_APPS[app].INTRO)
+        for action, module in actions.items():
+            description = module.DEMO.partition("{")[0].rstrip(" :")
+            flags = []
+            for parameter in signature(module.main).parameters.values():
+                name = parameter.name
+                flag = f"--{name} <{name.upper()}>"
+                flags.append(flag if parameter.default is Parameter.empty else f"[{flag}]")
+            print(f"  {description}")
+            print("  " + " ".join(["office", app, action, *flags]))
+        return
+
+    action = sys.argv[2]
+    if action not in actions:
         raise SystemExit(f"Unknown operation: {app}/{action}")
-    fire.Fire(applications[app][action].main, command=sys.argv[3:])
+    fire.Fire(actions[action].main, command=sys.argv[3:])
 
 
 if __name__ == "__main__":

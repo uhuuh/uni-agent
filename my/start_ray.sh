@@ -8,14 +8,12 @@ source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
 source "$ROOT/data/agent-dx/agent_dx.env"
 set -euo pipefail
 export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl:${PYTHONPATH:-}"
-export VERL_USE_EXTERNAL_MODULES=examples.jiuwenswarm_officebench_task.ascend_patch
+export VERL_USE_EXTERNAL_MODULES=examples.jiuwenswarm_officebench_task.ascend_patch,examples.jiuwenswarm_officebench_task.config_resolvers
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
 export HCCL_SOCKET_IFNAME=enp67s0f5 GLOO_SOCKET_IFNAME=enp67s0f5
 export HCCL_IF_IP="$RAY_NODE_IP"
 IFS=, read -ra DEVICES <<< "$ASCEND_RT_VISIBLE_DEVICES"
 export DEVICE_COUNT=${#DEVICES[@]}
-export MAX_MODEL_LEN=$((PROMPT_LENGTH + RESPONSE_LENGTH))
-export PPO_MAX_TOKEN_LEN=$((MAX_MODEL_LEN / TRAIN_SP))
 
 ray stop --force
 if [[ "$ROLE" == head ]]; then

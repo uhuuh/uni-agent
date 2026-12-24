@@ -3,7 +3,6 @@ import argparse
 import ast
 import json
 import random
-import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -18,40 +17,18 @@ def read_assignment(path: Path, name: str) -> ast.expr:
     raise ValueError(f"{name} not found in {path}")
 
 
-def build_tool_catalog(root: Path) -> str:
+def build_app_introduction(root: Path) -> str:
     apps = root / "apps"
-    registry = apps / "__init__.py"
-    available_apps = read_assignment(registry, "AVAILABLE_APPS")
-    available_actions = read_assignment(registry, "AVAILABLE_ACTIONS")
-    actions_by_app = {
-        ast.literal_eval(key): value
-        for key, value in zip(available_actions.keys, available_actions.values)
-    }
-    lines = []
-    for key, module in zip(available_apps.keys, available_apps.values):
-        app = ast.literal_eval(key)
-        app_path = apps / module.id
-        lines.append(ast.literal_eval(read_assignment(app_path / "__init__.py", "INTRO")))
-        actions = actions_by_app[app]
-        for action_key, action_module in zip(actions.keys, actions.values):
-            action = ast.literal_eval(action_key)
-            demo = ast.literal_eval(read_assignment(app_path / f"{action_module.attr}.py", "DEMO"))
-            description, _, arguments = demo.partition("{")
-            description = description.rstrip(" :")
-            if app == "shell":
-                command = "Use your native shell tool"
-            elif app == "llm":
-                command = "Use your own model to answer or generate text"
-            else:
-                flags = re.findall(r"'(\w+)':\s*\[([^\]]+)\]", arguments)
-                parameters = " ".join(f"--{name} <{value}>" for name, value in flags)
-                command = f"office {app} {action} {parameters}".rstrip()
-            lines.append(f"  - {action}: {description}. {command}")
-    return "\n".join(lines)
+    available_apps = read_assignment(apps / "__init__.py", "AVAILABLE_APPS")
+    introductions = [
+        ast.literal_eval(read_assignment(apps / module.id / "__init__.py", "INTRO"))
+        for module in available_apps.values
+    ]
+    return "\n".join(f" - {intro}" for intro in introductions)
 
 
 def build_rows(root: Path) -> list[dict]:
-    tools = build_tool_catalog(root)
+    app_introduction = build_app_introduction(root)
     rows = []
     for path in sorted(root.glob("tasks/*/subtasks/*.json"),
                        key=lambda p: (*map(int, p.parents[1].name.split("-")), int(p.stem))):
@@ -66,7 +43,7 @@ def build_rows(root: Path) -> list[dict]:
             "weekday": config["weekday"],
             "time": config["time"],
             "problem_statement": config["task"],
-            "tools": tools,
+            "app_introduction": app_introduction,
         }
         rows.append({
             "data_source": "officebench",

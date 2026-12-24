@@ -34,7 +34,7 @@ Docker 可以提供新版 glibc 和用户态工具，宿主机内核功能仍由
 
 ## 3. 构建同一个 ARM64 镜像
 
-复用 Agent DX 仓库中的官方 E2E runtime Dockerfile。该文件使用 Ubuntu 24.04，并安装 sandboxd 所需的网络、挂载和运行库。业务模型镜像与此镜像独立。
+这里构建的是 Ubuntu 24.04 基础运行镜像，包含系统工具和运行库。Agent DX、sandboxd、gVisor 和 Registry 的发布包由第 5 节的容器内安装脚本下载并解包。构建时补装脚本解包 gVisor 所需的 bzip2。
 
 在能够访问 Agent DX 源码与镜像源的机器执行：
 
@@ -42,7 +42,10 @@ Docker 可以提供新版 glibc 和用户态工具，宿主机内核功能仍由
 ROOT=/home/hzk/model-rsi-1218
 cd "$ROOT/agent-dx"
 
-git show HEAD:build/images/Dockerfile.e2e-runtime | \
+{
+    git show HEAD:build/images/Dockerfile.e2e-runtime
+    printf '\nRUN apt-get update && apt-get install -y --no-install-recommends bzip2 && rm -rf /var/lib/apt/lists/*\n'
+} | \
     docker build --platform linux/arm64 \
     --build-arg BASE=ubuntu:24.04 \
     -t agent-dx-runtime:arm64 -
@@ -72,11 +75,21 @@ docker run -d --name agent-dx \
     agent-dx-runtime:arm64 sleep infinity
 ```
 
+挂载分三类。
+
+| 宿主机目录 | 容器用途 |
+| --- | --- |
+| `$ROOT` | 只读提供部署脚本、Agent DX 发布包清单和 sandboxd 配置模板 |
+| `$ADX_ROOT` | 保存容器内安装的二进制和运行状态 |
+| `/data/agent-dx-downloads` | 缓存发布包，可事先填充供离线部署 |
+
+宿主机需要 Docker 和第 2 节的内核能力。Agent DX 组件在容器内安装。
+
 本例以官方 privileged Node Pod 为依据，普通 Docker 的 cgroup namespace、设备和挂载权限须与宿主内核匹配。若已有宿主机 Agent DX 正在使用相同端口，迁移时先排空并停止旧集群，避免两个 sandboxd、Redis、Registry 或 API Server 同时占用同一资源。两个节点的数据目录必须各自独立。
 
 ## 5. 安装并配置两个节点
 
-两台机器先安装相同版本：
+两台机器先在容器内安装相同版本：
 
 ```bash
 ROOT=/home/hzk/model-rsi-1218
@@ -86,10 +99,11 @@ docker exec agent-dx bash "$ROOT/uni-agent/my/deploy_agent_dx.sh" deploy
 现有 configure_agent_dx_cluster.sh 使用共享 Redis 密码文件。首次在 114 的本地安装目录生成密码，安全复制同一文件到 126 的相同路径，并保持文件权限为 0600。
 
 ```bash
-ADX_ROOT=/data/agent-dx-container
-install -d -m 0700 "$ADX_ROOT/install/config/secrets"
-umask 077
-openssl rand -hex 32 > "$ADX_ROOT/install/config/secrets/cluster-redis-password"
+docker exec agent-dx bash -ec '
+    install -d -m 0700 "$ADX_ROOT/install/config/secrets"
+    umask 077
+    openssl rand -hex 32 > "$ADX_ROOT/install/config/secrets/cluster-redis-password"
+'
 ```
 
 114 配置主节点：

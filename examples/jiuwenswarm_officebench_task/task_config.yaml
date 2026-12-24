@@ -32,9 +32,10 @@
         You can find files for your task in /testbed/data. If you don't know the filenames, use the shell tool to list the directory.
 
         You have following apps installed in the system:
-        {tools}
+        {app_introduction}
 
-        Use your shell tool to run the office commands. Replace placeholders with actual values and quote arguments containing spaces. Run office APP ACTION -- --help for the exact arguments, including optional parameters.
+        Choose one action at a time. Use your shell tool to run office APP --help for the chosen app's actions and arguments, then run office APP ACTION with the required arguments. Quote arguments containing spaces.
+        For the shell app, use your shell tool directly. For the llm app, answer or generate text yourself.
         Local email accounts are stored under /testbed/emails, and calendars under /testbed/calendar.
         Complete the requested changes and verify the final files efficiently.
         When finished, write the answer to /testbed/data/answer.txt. If the task is not a question, write None.
