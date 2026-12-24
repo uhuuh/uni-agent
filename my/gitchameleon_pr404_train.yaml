@@ -1,0 +1,229 @@
+# PR #404 at 6eec536907746ecbc8604cf6d09b521f2854b0ba
+# https://github.com/verl-project/uni-agent/blob/6eec536907746ecbc8604cf6d09b521f2854b0ba/examples/jiuwenswarm_gitchameleon/run_train.sh
+# Snapshot of explicit Hydra overrides with shell defaults applied, for diffing.
+# Megatron defaults come from ppo_megatron_trainer. Later launcher overrides win.
+# MAX_NUM_SEQS and SANDBOX_START_RETRIES use the documented values from PR snapshot da63de6, section 4.1.
+# Host-dependent paths and environment settings remain references.
+# Ray job submission flags and shell-only settings live in the PR launcher.
+defaults:
+- ppo_megatron_trainer
+- _self_
+hydra:
+  searchpath:
+  - pkg://verl.trainer.config
+ray_kwargs:
+  ray_init:
+    address: auto
+    runtime_env:
+      env_vars:
+        NCCL_P2P_DISABLE: '1'
+        NCCL_SHM_DISABLE: '1'
+        SANDBOX_NAME_PREFIX: jiuwenswarm-
+        TRANSFER_QUEUE_ENABLE: ''
+        RL_INSIGHT_SERVER_URL: ''
+        ADX_SERVER_ADDRESS: ''
+        ADX_TOKEN: ''
+        ADX_TLS: '1'
+        ADX_TLS_VERIFY: '1'
+        ADX_GATEWAY_ADDRESS: ''
+        ADX_GATEWAY_TLS: '1'
+        ADX_TUNNEL_SSL_VERIFY: '1'
+        ADX_ENVIRONMENT_CREATE_TIMEOUT: '600'
+        ADX_REQUEST_MAX_ATTEMPTS: '6'
+        GC_REWARD_LOG_DIR: ''
+        SANDBOX_START_RETRIES: '3'
+        LD_LIBRARY_PATH: ${oc.env:LD_LIBRARY_PATH}
+        CUDA_HOME: ''
+        PATH: ${oc.env:PATH}
+        PYTHONPATH: ${oc.env:REPO_ROOT}:${oc.env:REPO_ROOT}/verl:${oc.env:PYTHONPATH,}
+        GLOO_SOCKET_IFNAME: ''
+        TP_SOCKET_IFNAME: ''
+        HCCL_SOCKET_IFNAME: ''
+        HCCL_CONNECT_TIMEOUT: ''
+        HCCL_EXEC_TIMEOUT: ''
+trainer:
+  use_v1: true
+  v1:
+    trainer_mode: separate_async
+    separate_async:
+      num_warmup_batches: 1
+      parameter_sync_step: 4
+  project_name: jiuwenswarm_blackbox
+  experiment_name: "${oc.env:EXPERIMENT_NAME,jiuwenswarm_${now:%Y%m%d_%H%M}}"
+  logger:
+  - console
+  val_before_train: true
+  save_freq: 100
+  test_freq: 10
+  total_epochs: 10
+  default_local_dir: checkpoints/${trainer.project_name}/${trainer.experiment_name}
+  nnodes: 4
+  n_gpus_per_node: 8
+  val_only: false
+  max_actor_ckpt_to_keep: 2
+  max_critic_ckpt_to_keep: 2
+transfer_queue:
+  enable: true
+  metrics:
+    enabled: true
+actor_rollout_ref:
+  nccl_timeout: 9600
+  model:
+    path: ${oc.env:HOME}/models/Qwen3.5-4B
+    use_remove_padding: true
+  rollout:
+    n: 8
+    name: vllm
+    mode: async
+    prompt_length: 4096
+    response_length: 131072
+    max_model_len: 135168
+    max_num_batched_tokens: 135168
+    enable_chunked_prefill: true
+    enable_sleep_mode: true
+    calculate_log_probs: true
+    free_cache_engine: true
+    temperature: 1.0
+    top_p: 1.0
+    top_k: -1
+    val_kwargs:
+      temperature: 1.0
+      top_p: 0.95
+      top_k: -1
+      do_sample: true
+      n: 1
+    checkpoint_engine:
+      backend: nccl
+      update_weights_bucket_megabytes: 2048
+    nnodes: 4
+    n_gpus_per_node: 8
+    tensor_model_parallel_size: 2
+    gpu_memory_utilization: 0.7
+    disable_log_stats: false
+    engine_kwargs:
+      vllm:
+        compilation_config:
+          cudagraph_mode: FULL_DECODE_ONLY
+        mamba_cache_mode: align
+        additional_config:
+          enable_cpu_binding: true
+          rl_config:
+            enabled: true
+        async_scheduling: true
+    multi_turn:
+      enable: true
+      max_assistant_turns: 150
+      max_parallel_calls: 1
+      format: qwen3_coder
+    agent:
+      num_workers: 8
+      agent_loop_manager_class: uni_agent.framework.entry.AgentFrameworkRolloutAdapter
+    custom:
+      agent_framework:
+        gateway_count: 8
+        log_dir: /home/${oc.env:USER}/uni_agent_logs
+        agent_runners:
+          task:
+            runner_fqn: uni_agent.framework.task_runner.run_task
+            dispatch_mode: ray_task
+            max_concurrent_sessions: 128
+            session_timeout_seconds: 3600
+            runner_kwargs:
+              task_config_path: examples/jiuwenswarm_gitchameleon/task_config_gitchameleon.yaml
+              model_name: Qwen3.5-4B
+            trajectory_selection: longest
+        mask_unfinished_episode: true
+    log_prob_use_dynamic_bsz: true
+    log_prob_micro_batch_size_per_gpu: 1
+    log_prob_max_token_len_per_gpu: 33792
+    max_num_seqs: 64
+  actor:
+    checkpoint:
+      strict: false
+    use_rollout_log_probs: true
+    clip_ratio_low: 4e-4
+    clip_ratio_high: 4e-4
+    clip_ratio_c: 10.0
+    ppo_mini_batch_size: 16
+    ppo_micro_batch_size_per_gpu: 1
+    ppo_max_token_len_per_gpu: 33792
+    optim:
+      lr: 1e-6
+      weight_decay: 0.1
+      lr_decay_style: constant
+      override_optimizer_config:
+        optimizer_offload_fraction: 1.0
+        overlap_cpu_optimizer_d2h_h2d: true
+        use_precision_aware_optimizer: true
+        optimizer_cpu_offload: true
+    use_kl_loss: false
+    kl_loss_coef: 3e-3
+    loss_agg_mode: seq-mean-token-mean
+    policy_loss:
+      loss_mode: gspo
+    entropy_coeff: 0
+    entropy_from_logits_with_chunking: false
+    use_dynamic_bsz: true
+    megatron:
+      param_offload: true
+      optimizer_offload: true
+      tensor_model_parallel_size: 4
+      pipeline_model_parallel_size: 2
+      context_parallel_size: 4
+      use_mbridge: true
+      use_remove_padding: true
+      override_transformer_config:
+        use_triton_gdn: false
+        use_ascend_gdn: true
+        use_flash_attn: true
+        use_naive_l2norm: true
+        moe_token_dispatcher_type: alltoall
+        attention_backend: auto
+        recompute_method: uniform
+        recompute_granularity: full
+        recompute_num_layers: 1
+        gradient_accumulation_fusion: false
+      override_ddp_config:
+        grad_reduce_in_fp32: false
+  ref:
+    log_prob_micro_batch_size_per_gpu: 1
+    log_prob_max_token_len_per_gpu: 33792
+    megatron:
+      param_offload: true
+      tensor_model_parallel_size: 4
+      pipeline_model_parallel_size: 2
+      context_parallel_size: 4
+data:
+  train_files:
+  - /home/uniagent/datasets/gitchameleon_train_3to1.parquet
+  val_files:
+  - /home/uniagent/datasets/gitchameleon_val_3to1.parquet
+  prompt_key: prompt
+  truncation: left
+  return_raw_chat: true
+  filter_overlong_prompts: true
+  trust_remote_code: true
+  dataloader_num_workers: 0
+  max_prompt_length: 4096
+  max_response_length: 131072
+  train_max_samples: -1
+  val_max_samples: -1
+  train_batch_size: 64
+  val_batch_size: 500
+algorithm:
+  adv_estimator: grpo
+  use_kl_in_reward: false
+  kl_ctrl:
+    kl_coef: 0.0
+  rollout_correction:
+    bypass_mode: true
+  filter_groups:
+    enable: true
+    metric: reward
+    max_inflight_gen_batches: 1
+reward:
+  reward_manager:
+    name: dapo
+  custom_reward_function:
+    path: pkg://uni_agent.framework.task_runner
+    name: score_from_runner_result

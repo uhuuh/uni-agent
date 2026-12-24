@@ -19,11 +19,6 @@ trainer:
   use_v1: true
   v1:
     trainer_mode: colocate_async
-    separate_async:
-      num_warmup_batches: 0
-      parameter_sync_step: 4
-    colocate_async:
-      num_warmup_batches: 0
   device: npu
   project_name: officebench
   experiment_name: officebench
@@ -32,7 +27,7 @@ trainer:
   - rl_insight
   val_before_train: false
   save_freq: -1
-  test_freq: -1
+  test_freq: 10
   total_epochs: 10
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,2}}
@@ -42,6 +37,8 @@ trainer:
   validation_data_dir: ${oc.env:RUN_DIR}/validation
 transfer_queue:
   enable: true
+  metrics:
+    enabled: true
 actor_rollout_ref:
   nccl_timeout: 9600
   model:
@@ -49,7 +46,7 @@ actor_rollout_ref:
     use_remove_padding: true
     enable_gradient_checkpointing: true
   rollout:
-    n: 2
+    n: ${oc.decode:${oc.env:ROLLOUT_N,2}}
     name: vllm
     mode: async
     prompt_length: ${data.max_prompt_length}
@@ -76,25 +73,21 @@ actor_rollout_ref:
     n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
     tensor_model_parallel_size: 1
     data_parallel_size: 1
-    gpu_memory_utilization: 0.65
+    gpu_memory_utilization: 0.8
     disable_log_stats: false
     engine_kwargs:
       vllm:
         compilation_config:
-          cudagraph_mode: NONE
+          cudagraph_mode: FULL_DECODE_ONLY
         mamba_cache_mode: align
         additional_config:
           enable_cpu_binding: true
           rl_config:
             enabled: true
         async_scheduling: true
-        limit_mm_per_prompt:
-          image: 0
-          video: 0
-        max_num_seqs: 16
     multi_turn:
       enable: true
-      max_assistant_turns: 100
+      max_assistant_turns: 150
       max_parallel_calls: 1
       format: qwen3_coder
     agent:
@@ -108,34 +101,33 @@ actor_rollout_ref:
           task:
             runner_fqn: uni_agent.framework.task_runner.run_task
             dispatch_mode: ray_task
-            max_concurrent_sessions: 32
+            max_concurrent_sessions: ${oc.decode:${oc.env:MAX_CONCURRENT_SESSIONS,16}}
             session_timeout_seconds: 3600
             runner_kwargs:
-              task_config_path: ${oc.env:TASK_CONFIG}
+              task_config_path: ${oc.env:TASK_CONFIG,${oc.env:REPO_ROOT}/examples/jiuwenswarm_officebench_task/task_config.yaml}
               model_name: Qwen3.5-4B
             trajectory_selection: longest
         mask_unfinished_episode: true
     log_prob_use_dynamic_bsz: true
     log_prob_micro_batch_size_per_gpu: 1
     log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
-    enforce_eager: true
   actor:
     strategy: fsdp2
     checkpoint:
       strict: false
     use_rollout_log_probs: true
-    clip_ratio_low: 0.003
-    clip_ratio_high: 0.003
+    clip_ratio_low: 4e-4
+    clip_ratio_high: 4e-4
     clip_ratio_c: 10.0
-    ppo_mini_batch_size: 4
+    ppo_mini_batch_size: ${data.train_batch_size}
     ppo_micro_batch_size_per_gpu: 1
     ppo_max_token_len_per_gpu: ${oc.decode:${oc.env:PPO_MAX_TOKEN_LEN}}
     optim:
-      lr: 1.0e-06
+      lr: 1e-6
       weight_decay: 0.1
       lr_scheduler_type: constant
     use_kl_loss: false
-    kl_loss_coef: 0.0
+    kl_loss_coef: 3e-3
     loss_agg_mode: seq-mean-token-mean
     policy_loss:
       loss_mode: gspo
@@ -174,11 +166,11 @@ data:
   return_raw_chat: true
   filter_overlong_prompts: true
   trust_remote_code: true
-  dataloader_num_workers: 4
+  dataloader_num_workers: 0
   max_prompt_length: ${oc.decode:${oc.env:PROMPT_LENGTH,24576}}
   max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,8192}}
-  train_max_samples: 80
-  val_max_samples: 2
+  train_max_samples: -1
+  val_max_samples: -1
   train_batch_size: ${oc.decode:${oc.env:TRAIN_BATCH_SIZE,8}}
   val_batch_size: 500
 algorithm:
@@ -189,7 +181,7 @@ algorithm:
   rollout_correction:
     bypass_mode: true
   filter_groups:
-    enable: false
+    enable: true
     metric: reward
     max_inflight_gen_batches: 1
 reward:
