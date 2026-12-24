@@ -25,17 +25,7 @@ async def evaluate(sandbox, bench_root: Path, case: Path) -> float:
     if result.exit_code:
         raise RuntimeError(f"Preparing OfficeBench evaluator failed: {result.stderr}")
 
-    # The upstream CLI contains an f-string that requires Python 3.12.
-    source = (bench_root / "evaluation.py").read_text()
-    source = source.replace('model_name.replace("/", "_")}_{tag_name}/testbed',
-                            "model_name.replace('/', '_')}_{tag_name}/testbed")
-    await sandbox.write_file(f"{eval_root}/evaluation.py", source)
-    # The upstream fallback references email_account before it is assigned.
-    evaluator = (bench_root / "utils/evaluate.py").read_text().replace(
-        "for email_account in os.path.basename(email_account):",
-        "for email_account in (os.path.basename(path) for path in email_accounts):",
-    )
-    await sandbox.write_file(f"{eval_root}/utils/evaluate.py", evaluator)
+    await sandbox.upload(bench_root / "utils/evaluate.py", f"{eval_root}/utils/evaluate.py")
     await sandbox.upload(case, f"{config_dir}/{case.name}")
 
     # Reconstruct the original pre-agent snapshot and keep references in their
@@ -51,20 +41,28 @@ async def evaluate(sandbox, bench_root: Path, case: Path) -> float:
     if result.exit_code:
         raise RuntimeError(f"Preparing OfficeBench output failed: {result.stderr}")
 
+    # Call the upstream checks without importing its Python 3.12 CLI.
     script = """
+import json
 import sys
+
 sys.path.insert(0, "/")
-from evaluation import evaluate_output
+from utils import evaluate
 
 try:
-    passed = evaluate_output(sys.argv[1], sys.argv[2], sys.argv[3])
+    with open(sys.argv[1]) as config:
+        checks = json.load(config)["evaluation"]
+    passed = all(
+        getattr(evaluate, check["function"])(sys.argv[2], check["args"])
+        for check in checks
+    )
 except Exception as exc:
     print(f"Evaluation failed: {exc}")
     passed = False
 print(int(passed))
 """
     result = await sandbox.exec(
-        ["python3", "-c", script, task_id, subtask_id, output_testbed],
+        ["python3", "-c", script, f"{config_dir}/{case.name}", output_testbed],
         workdir=eval_root, timeout=120,
     )
     if result.exit_code:
