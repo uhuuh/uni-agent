@@ -75,11 +75,6 @@ class OfficeBenchTask(Task):
 
             app_dir = "/apps/jiuwenswarm"
             await sandbox.upload(Path(__file__).with_name("apps"), app_dir)
-            result = await sandbox.exec([
-                "/opt/jiuwenswarm/bin/python3.12", f"{app_dir}/register.py",
-            ])
-            if result.exit_code:
-                raise RuntimeError(f"Registering Jiuwenswarm tools failed: {result.stderr}")
 
             agent_result = await self.build_agent().run(
                 sandbox=sandbox, messages=cfg.prompt, workdir="/testbed",

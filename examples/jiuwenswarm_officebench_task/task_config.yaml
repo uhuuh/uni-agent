@@ -22,7 +22,7 @@
   agent:
     name: jiuwenswarm
     run_timeout: 600
-    tool_script: /opt/jiuwenswarm/bin/run_agent.sh
+    tool_script: /apps/jiuwenswarm/run_agent.sh
   prompt_template:
     - role: user
       content: |-

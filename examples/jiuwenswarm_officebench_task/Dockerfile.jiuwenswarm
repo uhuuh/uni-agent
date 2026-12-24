@@ -39,9 +39,10 @@ RUN wget -q \
     && rm /tmp/python.tar.gz
 
 # Install workswarm (jiuwenswarm) + all dependencies (incl. openjiuwen from git)
+# Match upstream: filelock 4.0.2+ requires the acquiring asyncio task to release the lock.
 RUN /opt/jiuwenswarm/bin/pip install --no-cache-dir \
     ${PIP_INDEX_URL:+-i ${PIP_INDEX_URL}} \
-    "workswarm==${WORKSWARM_VERSION}"
+    "workswarm==${WORKSWARM_VERSION}" "filelock>=3.25.0,<4"
 
 # Copy the in-sandbox runner script
 COPY run_agent.sh /opt/jiuwenswarm/bin/run_agent.sh

@@ -7,9 +7,6 @@ export REPO_ROOT
 source "$REPO_ROOT/my/script/officebench_env.sh"
 officebench_ascend_env 0,1,2,3,4,5,6,7
 set -euo pipefail
-interface="$(ip -o -4 address show | awk -v ip="$RAY_NODE_IP" '{split($4, addr, "/"); if (addr[1] == ip) {print $2; exit}}')"
-export HCCL_SOCKET_IFNAME="${HCCL_SOCKET_IFNAME:-$interface}"
-export GLOO_SOCKET_IFNAME="${GLOO_SOCKET_IFNAME:-$interface}"
 export HCCL_IF_IP="$RAY_NODE_IP"
 
 ray_args=(--node-ip-address="$RAY_NODE_IP" --resources="{\"NPU\":$DEVICE_COUNT}"

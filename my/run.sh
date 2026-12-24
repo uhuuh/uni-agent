@@ -16,6 +16,9 @@ train_config="$(realpath "${1:-$EXAMPLE_DIR/train.yaml}")"
 export RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 source "$MY_DIR/script/officebench_env.sh"
 officebench_site
+interface="$(ip -o -4 address show | awk -v ip="$RAY_NODE_IP" '{split($4, addr, "/"); if (addr[1] == ip) {print $2; exit}}')"
+export HCCL_SOCKET_IFNAME="${HCCL_SOCKET_IFNAME:-$interface}"
+export GLOO_SOCKET_IFNAME="${GLOO_SOCKET_IFNAME:-$interface}"
 export TRAIN_NNODES="${TRAIN_NNODES:-$RAY_NNODES}"
 export RAY_ADDRESS="${RAY_ADDRESS:-$RAY_NODE_IP:$RAY_PORT}"
 
@@ -68,7 +71,7 @@ if [[ "$RAY_NNODES" == 2 ]]; then
     )
 fi
 
-docker exec "$RUN_CONTAINER" python3 -m uni_agent.tasks.officebench.preprocess \
+docker exec -w "$REPO_ROOT" "$RUN_CONTAINER" python3 -m uni_agent.tasks.officebench.preprocess \
     --officebench-root "$REPO_ROOT/my/dep/OfficeBench" --output-dir "$RUN_DIR/data"
 
 docker exec "$RUN_CONTAINER" ray stop --force

@@ -5,11 +5,14 @@ import os
 import shlex
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from difflib import get_close_matches
 from inspect import Parameter, signature
 
 sys.path.insert(0, "/")
-from apps import AVAILABLE_ACTIONS, AVAILABLE_APPS  # noqa: E402
+# Some OfficeBench dependencies print warnings while importing.
+with redirect_stdout(sys.stderr):
+    from apps import AVAILABLE_ACTIONS, AVAILABLE_APPS  # noqa: E402
 
 
 INDEX_FIELDS = {"row_idx", "column_idx"}
