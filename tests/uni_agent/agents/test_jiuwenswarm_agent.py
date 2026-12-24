@@ -149,6 +149,17 @@ def test_parse_agent_result_picks_last_json_line_ignoring_noise():
 
 @pytest.mark.cpu
 @pytest.mark.level0
+def test_run_keeps_wrapper_failure_reason_without_marking_completed():
+    failure = {"exit_status": "error", "content": "", "error": "CLI failed rc=7"}
+    sandbox = _FakeSandbox(stdout=json.dumps(failure))
+    result = asyncio.run(_agent().run(sandbox=sandbox, messages=[{"role": "user", "content": "task"}]))
+
+    assert result.output == failure
+    assert result.finished is False
+
+
+@pytest.mark.cpu
+@pytest.mark.level0
 def test_parse_agent_result_unparseable_is_error():
     assert parse_agent_result("totally not json", 0) == {
         "exit_status": "error",

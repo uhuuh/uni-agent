@@ -87,22 +87,20 @@ def parse_agent_result(stdout: str, exit_code: int) -> dict[str, Any]:
     stdout = stdout.strip()
     if not stdout:
         return {"exit_status": "error", "content": "", "error": "empty stdout"}
-    for line in reversed([ln.strip() for ln in stdout.split("\n") if ln.strip()]):
-        if line.startswith("{"):
-            try:
-                parsed = json.loads(line)
-                if "ok" in parsed:
-                    parsed.setdefault("exit_status", "ok" if parsed.get("ok") else "error")
-                    return parsed
-            except json.JSONDecodeError:
-                continue
-    try:
-        parsed = json.loads(stdout)
+    lines = [line.strip() for line in stdout.splitlines() if line.lstrip().startswith("{")]
+    for candidate in (*reversed(lines), stdout):
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(parsed, dict):
+            continue
         if "ok" in parsed:
             parsed.setdefault("exit_status", "ok" if parsed.get("ok") else "error")
             return parsed
-    except json.JSONDecodeError:
-        logger.warning("jiuwenswarm: failed to parse agent result (stdout tail): %.1000s", stdout)
+        if parsed.get("exit_status") in ("error", "timeout") and isinstance(parsed.get("error"), str):
+            return parsed
+    logger.warning("jiuwenswarm: failed to parse agent result (stdout tail): %.1000s", stdout)
     return {"exit_status": "error", "content": "", "error": "unparseable stdout"}
 
 
@@ -167,6 +165,12 @@ class JiuwenswarmAgent(Agent):
             agent_info.get("ok"),
             result.exit_code,
         )
+        if "ok" not in agent_info:
+            logger.warning(
+                "jiuwenswarm: %s; stderr tail: %.500s",
+                agent_info.get("error"),
+                (result.stderr or "")[-500:],
+            )
         return AgentResult(
             output=agent_info,
             transcript=list(messages),

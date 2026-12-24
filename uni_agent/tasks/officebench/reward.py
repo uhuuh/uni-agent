@@ -30,7 +30,12 @@ async def evaluate(sandbox, bench_root: Path, case: Path) -> float:
     source = source.replace('model_name.replace("/", "_")}_{tag_name}/testbed',
                             "model_name.replace('/', '_')}_{tag_name}/testbed")
     await sandbox.write_file(f"{eval_root}/evaluation.py", source)
-    await sandbox.upload(bench_root / "utils/evaluate.py", f"{eval_root}/utils/evaluate.py")
+    # The upstream fallback references email_account before it is assigned.
+    evaluator = (bench_root / "utils/evaluate.py").read_text().replace(
+        "for email_account in os.path.basename(email_account):",
+        "for email_account in (os.path.basename(path) for path in email_accounts):",
+    )
+    await sandbox.write_file(f"{eval_root}/utils/evaluate.py", evaluator)
     await sandbox.upload(case, f"{config_dir}/{case.name}")
 
     # Reconstruct the original pre-agent snapshot and keep references in their
