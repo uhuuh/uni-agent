@@ -1,13 +1,18 @@
-# Leave host addresses empty for automatic single-node setup.
-export RAY_NODE_IP="${RAY_NODE_IP:-}"
-export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
-RAY_WORKER_IP="${RAY_WORKER_IP:-}"
-RAY_WORKER_NPUS="${RAY_WORKER_NPUS:-$ASCEND_RT_VISIBLE_DEVICES}"
+# Single node: leave RAY_WORKER_IP empty. Omit RAY_NODE_IP for auto-detection.
+# Two nodes: set both addresses and select the same number of cards on each host.
+export RAY_NODE_IP=""
+export ASCEND_RT_VISIBLE_DEVICES="4,5,6,7"
+RAY_WORKER_IP=""
+RAY_WORKER_NPUS=""
+RAY_WORKER_SSH_PORT=22
 
-RAY_PORT="${RAY_PORT:-26776}"
-export RAY_DASHBOARD_PORT="${RAY_DASHBOARD_PORT:-28270}"
-RL_INSIGHT_PORT="${RL_INSIGHT_PORT:-18180}"
+RAY_PORT=26776
+export RAY_DASHBOARD_PORT=28270
+RL_INSIGHT_PORT=18180
 
-# Leave empty to use local services.
-ADX_ENV_FILE="${ADX_ENV_FILE:-}"
-export RL_INSIGHT_SERVER_URL="${RL_INSIGHT_SERVER_URL:-}"
+RUN_CONTAINER="hzk-office-bench-vllm030"
+RUN_IMAGE="quay.io/ascend/vllm-ascend:v0.30.0.post2-openeuler"
+
+# Leave empty to use the default deployment. Paths are on the training head.
+ADX_ENV_FILE="/home/hzk/agent-dx-local/agent_dx.env"
+export RL_INSIGHT_SERVER_URL="http://192.168.0.120:18180"
