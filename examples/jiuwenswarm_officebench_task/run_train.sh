@@ -21,6 +21,7 @@ if [[ -f "$ADX_ENV_FILE" ]]; then
 fi
 set -euo pipefail
 export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl:${PYTHONPATH:-}"
+export VERL_USE_EXTERNAL_MODULES=examples.jiuwenswarm_officebench_task.ascend_patch
 export VLLM_USE_V1=1 RAY_DEDUP_LOGS=0 TRANSFER_QUEUE_ENABLE=1 PYTHONUNBUFFERED=1
 export RAY_ADDRESS="${RAY_ADDRESS:-127.0.0.1:26776}"
 

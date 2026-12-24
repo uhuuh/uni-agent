@@ -8,6 +8,7 @@ source "${CANN_ENV_FILE:-/usr/local/Ascend/cann/set_env.sh}"
 source "$ROOT/data/agent-dx/agent_dx.env"
 set -euo pipefail
 export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl:${PYTHONPATH:-}"
+export VERL_USE_EXTERNAL_MODULES=examples.jiuwenswarm_officebench_task.ascend_patch
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
 export HCCL_SOCKET_IFNAME=enp67s0f5 GLOO_SOCKET_IFNAME=enp67s0f5
 export HCCL_IF_IP="$RAY_NODE_IP"
