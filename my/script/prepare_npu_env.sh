@@ -14,4 +14,4 @@ python3 -m pip install --constraint /tmp/officebench-ascend-constraints.txt \
     TransferQueue==0.1.12 rl-insight==0.4.0 einops==0.8.2 \
     qwen-vl-utils==0.0.14 wandb==0.30.0 flash-linear-attention==0.5.2 fla-core==0.5.2
 
-python3 -m pip install expecttest==0.3.0 setuptools==80.10.2
+python3 -m pip install expecttest==0.3.0 setuptools==80.10.2 wheel

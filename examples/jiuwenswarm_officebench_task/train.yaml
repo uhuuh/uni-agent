@@ -30,7 +30,7 @@ trainer:
   test_freq: 10
   total_epochs: 10
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
-  nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,2}}
+  nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
   n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
   total_training_steps: ${oc.decode:${oc.env:TRAIN_STEPS,10}}
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout

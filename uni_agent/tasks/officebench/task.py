@@ -1,4 +1,5 @@
 """OfficeBench task, independent of the selected Agent implementation."""
+import os
 import re
 from pathlib import Path
 
@@ -80,7 +81,19 @@ class OfficeBenchTask(Task):
 
     def build_sandbox(self):
         if self.config.sandbox.provider == "agent_dx":
-            return OfficeBenchSandbox.from_config(self.config.sandbox)
+            config = self.config.sandbox
+            registry = os.getenv("ADX_REGISTRY", "127.0.0.1:15000").rstrip("/")
+            image = config.image
+            if image and "/" not in image:
+                image = f"{registry}/{image}"
+            mounts = [
+                mount if "/" in mount.image
+                else mount.model_copy(update={"image": f"{registry}/{mount.image}"})
+                for mount in config.image_mounts
+            ]
+            return OfficeBenchSandbox.from_config(
+                config.model_copy(update={"image": image, "image_mounts": mounts}),
+            )
         return super().build_sandbox()
 
     async def run(self) -> TaskResult:

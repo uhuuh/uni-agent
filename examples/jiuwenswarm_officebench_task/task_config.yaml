@@ -1,11 +1,11 @@
 - name: officebench
-  officebench_root: ../OfficeBench
+  officebench_root: my/dep/OfficeBench
   sandbox:
     provider: agent_dx
-    image: 192.168.0.120:15000/officebench:0.1
+    image: officebench:0.1
     runtime_timeout: 1800
     image_mounts:
-      - image: 192.168.0.120:15000/jiuwenswarm:0.4
+      - image: jiuwenswarm:0.4
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       runtime: runsc

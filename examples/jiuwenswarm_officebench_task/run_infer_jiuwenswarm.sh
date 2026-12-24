@@ -8,10 +8,7 @@ RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
 exec > >(tee -a "$RUN_DIR/infer.log") 2>&1
 
-ADX_ENV_FILE="${ADX_ENV_FILE:-$ROOT/data/agent-dx/agent_dx.env}"
-if [[ -f "$ADX_ENV_FILE" ]]; then
-    source "$ADX_ENV_FILE"
-fi
+source "$REPO_ROOT/my/script/officebench_env.sh"
 
 export DEPLOYMENT="${DEPLOYMENT:-agent_dx}"
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
@@ -32,7 +29,7 @@ RESULT_PATH="${RESULT_PATH:-$RUN_DIR/agent_logs/infer_result.json}"
 cd "$REPO_ROOT"
 if [[ "$DATA_PATH" == "$RUN_DIR/data/officebench.parquet" ]]; then
     python3 -m uni_agent.tasks.officebench.preprocess \
-        --officebench-root "$ROOT/OfficeBench" --output-dir "$RUN_DIR/data"
+        --officebench-root "$REPO_ROOT/my/dep/OfficeBench" --output-dir "$RUN_DIR/data"
 fi
 
 limit_args=()
