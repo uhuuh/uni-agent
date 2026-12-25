@@ -16,8 +16,3 @@ RUN_IMAGE="quay.io/ascend/vllm-ascend:v0.30.0.post2-openeuler"
 # Leave empty to use the default deployment. Paths are on the training head.
 ADX_ENV_FILE="/home/hzk/model-rsi-1218/data/agent-dx/agent_dx.env"
 export RL_INSIGHT_SERVER_URL="http://192.168.0.120:18180"
-export TRAIN_BATCH_SIZE=8
-export ROLLOUT_N=8
-export TRAIN_STEPS=1000
-export TRAIN_EPOCHS=35
-export FSDP_SIZE=8

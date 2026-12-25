@@ -20,7 +20,7 @@ ray_kwargs:
 trainer:
   use_v1: true
   v1:
-    trainer_mode: sync
+    trainer_mode: colocate_async
   device: npu
   project_name: officebench
   experiment_name: officebench
@@ -30,11 +30,11 @@ trainer:
   val_before_train: true
   save_freq: -1
   test_freq: 5
-  total_epochs: ${oc.decode:${oc.env:TRAIN_EPOCHS,10}}
+  total_epochs: 35
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
   n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
-  total_training_steps: ${oc.decode:${oc.env:TRAIN_STEPS,10}}
+  total_training_steps: 2
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
 transfer_queue:
@@ -48,7 +48,7 @@ actor_rollout_ref:
     use_remove_padding: true
     enable_gradient_checkpointing: true
   rollout:
-    n: ${oc.decode:${oc.env:ROLLOUT_N,2}}
+    n: 8
     name: vllm
     mode: async
     prompt_length: ${data.max_prompt_length}
@@ -76,7 +76,7 @@ actor_rollout_ref:
     n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
     tensor_model_parallel_size: 1
     data_parallel_size: 1
-    gpu_memory_utilization: 0.8
+    gpu_memory_utilization: 0.7
     disable_log_stats: false
     engine_kwargs:
       vllm:
@@ -139,11 +139,12 @@ actor_rollout_ref:
     use_remove_padding: true
     use_torch_compile: false
     fsdp_config:
-      fsdp_size: ${oc.decode:${oc.env:FSDP_SIZE,${oc.env:DEVICE_COUNT}}}
+      fsdp_size: 4
       ulysses_sequence_parallel_size: ${oc.decode:${oc.env:TRAIN_SP,4}}
       param_offload: true
       optimizer_offload: true
       reshard_after_forward: true
+      forward_prefetch: true
       entropy_checkpointing: true
       use_torch_compile: false
     use_dynamic_bsz: true
@@ -171,10 +172,10 @@ data:
   trust_remote_code: true
   dataloader_num_workers: 0
   max_prompt_length: ${oc.decode:${oc.env:PROMPT_LENGTH,24576}}
-  max_response_length: ${oc.decode:${oc.env:RESPONSE_LENGTH,8192}}
+  max_response_length: 16384
   train_max_samples: -1
   val_max_samples: -1
-  train_batch_size: ${oc.decode:${oc.env:TRAIN_BATCH_SIZE,8}}
+  train_batch_size: 8
   val_batch_size: 500
 algorithm:
   adv_estimator: grpo
