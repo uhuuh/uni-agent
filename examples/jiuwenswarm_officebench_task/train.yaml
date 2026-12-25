@@ -20,14 +20,14 @@ ray_kwargs:
 trainer:
   use_v1: true
   v1:
-    trainer_mode: colocate_async
+    trainer_mode: sync
   device: npu
   project_name: officebench
   experiment_name: officebench
   logger:
   - console
   - rl_insight
-  val_before_train: false
+  val_before_train: true
   save_freq: -1
   test_freq: 5
   total_epochs: ${oc.decode:${oc.env:TRAIN_EPOCHS,10}}
@@ -131,7 +131,7 @@ actor_rollout_ref:
       lr_scheduler_type: constant
     use_kl_loss: false
     kl_loss_coef: 3e-3
-    loss_agg_mode: seq-mean-token-mean
+    loss_agg_mode: token-mean
     policy_loss:
       loss_mode: gspo
     entropy_coeff: 0
@@ -184,7 +184,7 @@ algorithm:
   rollout_correction:
     bypass_mode: true
   filter_groups:
-    enable: false
+    enable: true
     metric: reward
     max_inflight_gen_batches: 1
 reward:

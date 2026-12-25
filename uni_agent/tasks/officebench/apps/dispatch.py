@@ -2,11 +2,11 @@
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
 from contextlib import redirect_stdout
-from difflib import get_close_matches
 from inspect import Parameter, signature
 
 sys.path.insert(0, "/")
@@ -23,6 +23,23 @@ def required_fields(module):
         name for name, parameter in signature(module.main).parameters.items()
         if parameter.default is Parameter.empty
     }
+
+
+def action_demo(app, action, module):
+    description, _, original_args = module.DEMO.partition("{")
+    placeholders = dict(re.findall(r"'(\w+)':\s*(\[[A-Z_]+\])", original_args))
+    parameters = {"action": action}
+    for name, parameter in signature(module.main).parameters.items():
+        if parameter.default is Parameter.empty:
+            parameters[name] = 1 if name in INDEX_FIELDS else placeholders.get(name, f"[{name.upper()}]")
+    return "\n".join([
+        description.rstrip(),
+        "<tool_call>",
+        f"<function={app}>",
+        *(f"<parameter={name}>\n{value}\n</parameter>" for name, value in parameters.items()),
+        "</function>",
+        "</tool_call>",
+    ])
 
 
 def tool_description(app, actions):
@@ -52,42 +69,51 @@ def tool_description(app, actions):
     if action_requirements:
         input_params["allOf"] = action_requirements
     return {
-        "description": "\n".join([AVAILABLE_APPS[app].INTRO, *(module.DEMO for module in actions.values())]),
+        "description": "\n\n".join([
+            AVAILABLE_APPS[app].INTRO,
+            *(action_demo(app, action, module) for action, module in actions.items()),
+        ]),
         "input_params": input_params,
     }
 
 
-def action_example(action, fields):
-    args = {name: 1 if name in INDEX_FIELDS else f"<{name}>" for name in sorted(fields)}
-    return f"Example arguments {json.dumps({'action': action, **args})}"
+def malformed_action(app, actions):
+    return "\n\n".join([
+        "Malformed action! You must follow the given action format! Try a different action.",
+        "Choose one action from the list as the next step:",
+        *(f"- {action_demo(app, action, module)}" for action, module in actions.items()),
+    ])
 
 
 def invoke_action(app, actions):
     args = json.load(sys.stdin)
-    action = args.pop("action")
-    if action not in actions:
-        message = f"Unknown action {action!r} for {app}. Choose one of {', '.join(actions)}."
-        matches = get_close_matches(action, actions, n=1)
-        if matches:
-            candidate = matches[0]
-            message += " " + action_example(candidate, required_fields(actions[candidate]))
-        raise SystemExit(message)
+    if not isinstance(args, dict) or args.pop("app", app) != app:
+        return malformed_action(app, actions)
+
+    action = args.pop("action", None)
+    if not isinstance(action, str) or action not in actions:
+        return malformed_action(app, actions)
+
     module = actions[action]
-    fields = required_fields(module)
-    missing, extra = fields - args.keys(), args.keys() - fields
-    if missing or extra:
-        problems = [f"Invalid arguments for {app}.{action}."]
-        if missing:
-            problems.append(f"Missing required fields {', '.join(sorted(missing))}.")
-        if extra:
-            problems.append(f"Unexpected fields {', '.join(sorted(extra))}.")
-        problems.append(action_example(action, fields))
-        raise SystemExit(" ".join(problems))
+    if required_fields(module) != args.keys():
+        return malformed_action(app, actions)
+
+    for name, value in args.items():
+        expected = int if name in INDEX_FIELDS else str
+        if expected is int and isinstance(value, str):
+            try:
+                value = int(value)
+            except ValueError:
+                return malformed_action(app, actions)
+            args[name] = value
+        if type(value) is not expected:
+            return malformed_action(app, actions)
+
     command = module.construct_action(os.getcwd(), args={"app": app, "action": action, **args})
     result = subprocess.run(shlex.split(command), capture_output=True, text=True)
     if result.returncode:
         raise SystemExit((result.stderr or result.stdout).strip() or f"Action exited with status {result.returncode}")
-    print(result.stdout.rsplit("OBSERVATION:", 1)[-1].strip())
+    return result.stdout.rsplit("OBSERVATION:", 1)[-1].strip()
 
 
 def main() -> None:
@@ -96,7 +122,7 @@ def main() -> None:
     if app == "--describe":
         print(json.dumps({name: tool_description(name, actions) for name, actions in apps.items()}))
     elif app in apps:
-        invoke_action(app, apps[app])
+        print(invoke_action(app, apps[app]))
     else:
         raise SystemExit(f"Unknown app {app!r}. Choose one of {', '.join(apps)}.")
 
