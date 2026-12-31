@@ -8,7 +8,7 @@ hydra:
     dir: ${oc.env:RUN_DIR}/hydra
 ray_kwargs:
   ray_init:
-    address: auto
+    address: ${oc.env:RAY_ADDRESS,auto}
     runtime_env:
       env_vars:
         # Ray maps each physical NPU to logical device 0 in its worker.
@@ -33,7 +33,7 @@ trainer:
   total_epochs: 35
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
-  n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
+  n_gpus_per_node: ${oc.decode:${oc.env:TRAIN_GROUP_SIZE}}
   total_training_steps: 1000
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
@@ -44,7 +44,7 @@ transfer_queue:
 actor_rollout_ref:
   nccl_timeout: 9600
   model:
-    path: ${oc.env:ROOT}/data/Qwen3.5-4B
+    path: ${oc.env:MODEL_PATH,../data/Qwen3.5-4B}
     use_remove_padding: true
     enable_gradient_checkpointing: true
   rollout:
@@ -73,15 +73,15 @@ actor_rollout_ref:
       backend: nccl
       update_weights_bucket_megabytes: 2048
     nnodes: 0
-    n_gpus_per_node: ${oc.decode:${oc.env:DEVICE_COUNT}}
+    n_gpus_per_node: ${trainer.n_gpus_per_node}
     tensor_model_parallel_size: 1
     data_parallel_size: 1
-    gpu_memory_utilization: 0.7
+    gpu_memory_utilization: 0.8
     disable_log_stats: false
     engine_kwargs:
       vllm:
         compilation_config:
-          cudagraph_mode: FULL_DECODE_ONLY
+          cudagraph_mode: FULL_AND_PIECEWISE
         mamba_cache_mode: align
         additional_config:
           enable_cpu_binding: true
@@ -141,7 +141,7 @@ actor_rollout_ref:
     use_torch_compile: false
     fsdp_config:
       fsdp_size: 4
-      ulysses_sequence_parallel_size: ${oc.decode:${oc.env:TRAIN_SP,4}}
+      ulysses_sequence_parallel_size: 4
       param_offload: true
       optimizer_offload: true
       reshard_after_forward: true

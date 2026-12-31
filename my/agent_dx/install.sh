@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MY_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-REPO_ROOT="$(cd "$MY_DIR/.." && pwd)"
-ROOT="$(cd "$REPO_ROOT/.." && pwd)"
-ADX_SOURCE="$MY_DIR/dep/agent-dx"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    set -euo pipefail
+    MY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    REPO_ROOT="$(cd "$MY_DIR/.." && pwd)"
+    source "$MY_DIR/config.sh"
+    source "$MY_DIR/agent_dx/run.sh"
+    ADX_SOURCE="$MY_DIR/dep/agent-dx"
+fi
 
 write_client_env() {
     local role="$1" address="$2" registry="$3"
@@ -159,45 +161,6 @@ YAML
     "$ADX_ROOT/bin/adxctl" -c "$config" validate
 }
 
-wait_http() {
-    local url="$1"
-    for i in $(seq 1 60); do
-        if curl -fsS --max-time 1 "$url" >/dev/null 2>&1; then
-            return
-        fi
-        sleep 1
-    done
-    echo "Service did not become ready: $url" >&2
-    return 1
-}
-
-start_services() {
-    if [[ ! -x "$ADX_ROOT/bin/adxctl" || ! -f "$ADX_ROOT/install/config/deployment.yaml" ]]; then
-        echo "Agent DX is not deployed: complete the container installation first." >&2
-        return 1
-    fi
-    source "$ADX_ROOT/agent_dx.env"
-    if [[ "${ADX_ROLE:-standalone}" != worker ]] && ! curl -fsS --max-time 2 "http://$ADX_REGISTRY/v2/" >/dev/null 2>&1; then
-        nohup docker-registry serve "$ADX_ROOT/registry-config.yaml" >"$ADX_ROOT/registry.log" 2>&1 </dev/null &
-        echo $! >"$ADX_ROOT/registry.pid"
-    fi
-    wait_http "http://$ADX_REGISTRY/v2/"
-
-    install -d -m 700 "$ADX_RUNTIME_ROOT"
-    if ! "$ADX_ROOT/backend/sbox" -a "$ADX_ROOT/sandboxd-state/sandboxd.sock" list >/dev/null 2>&1; then
-        PATH="$ADX_ROOT/backend:$PATH" nohup "$ADX_ROOT/backend/sandboxd" \
-            --root "$ADX_ROOT/sandboxd-state" --config "$ADX_ROOT/sandboxd-config/sandboxd.toml" \
-            --socket "$ADX_ROOT/sandboxd-state/sandboxd.sock" --http-address 127.0.0.1:23099 \
-            --log-file "$ADX_ROOT/sandboxd-state/sandboxd.log" >"$ADX_ROOT/sandboxd-supervisor.log" 2>&1 </dev/null &
-        echo $! >"$ADX_ROOT/sandboxd.pid"
-    fi
-
-    if ! "$ADX_ROOT/bin/adxctl" -c "$ADX_ROOT/install/config/deployment.yaml" status >/dev/null 2>&1; then
-        nohup "$ADX_ROOT/bin/adxctl" -c "$ADX_ROOT/install/config/deployment.yaml" run >"$ADX_ROOT/adx-supervisor.log" 2>&1 </dev/null &
-    fi
-    wait_http "http://$ADX_SERVER_ADDRESS/healthz"
-}
-
 configure_cluster() (
     local ROLE="$1" CONFIG PASSWORD PROFILE
     local PASSWORD_FILE="$ADX_ROOT/install/config/secrets/cluster-redis-password"
@@ -292,7 +255,6 @@ deploy_inside() {
     ADX_ROOT="$(realpath -m "$ADX_ROOT")"
     ADX_DOWNLOAD_DIR="$(realpath -m "$ADX_DOWNLOAD_DIR")"
     ADX_REGISTRY="${ADX_REGISTRY:-127.0.0.1:15000}"
-    ADX_RUNTIME_ROOT="${ADX_RUNTIME_ROOT:-$ADX_ROOT/runtime}"
     case "$(uname -m)" in
         aarch64) ADX_ARCH=arm64; ADX_TARGET=aarch64-unknown-linux-gnu ;;
         x86_64) ADX_ARCH=amd64; ADX_TARGET=x86_64-unknown-linux-gnu ;;
@@ -312,17 +274,12 @@ deploy_inside() {
 
 deploy_host() {
     local ROLE="${1:-standalone}" default_pool
-    local ADX_CONTAINER="${ADX_CONTAINER:-officebench-agent-dx}"
-    local ADX_IMAGE="${ADX_IMAGE:-officebench-agent-dx:ubuntu24.04}"
-    local ADX_ROOT="${ADX_ROOT:-/var/lib/officebench-agent-dx}"
-    local ADX_DOWNLOAD_DIR="${ADX_DOWNLOAD_DIR:-$ADX_ROOT/downloads}"
-    local ADX_SDK_DIR="${ADX_SDK_DIR:-$ROOT/data/agent-dx-sdk}"
+    local sdk_dir="${ADX_SDK_DIR:-$REPO_ROOT/../data/agent-dx-sdk}"
 
     case "$ROLE" in
         standalone|head) default_pool=10.88.0.1/22 ;;
         worker) default_pool=10.88.4.1/22 ;;
-        stop) exec docker stop "$ADX_CONTAINER" ;;
-        *) echo "Usage: $0 [standalone|head|worker|stop]" >&2; exit 2 ;;
+        *) echo "Usage: $0 [standalone|head|worker]" >&2; exit 2 ;;
     esac
 
     if [[ "$ROLE" != standalone ]]; then
@@ -334,29 +291,94 @@ deploy_host() {
         docker build -t "$ADX_IMAGE" - < "$ADX_SOURCE/build/images/Dockerfile.e2e-runtime"
     fi
 
-    mkdir -p "$ADX_ROOT" "$ADX_DOWNLOAD_DIR" "$ADX_SDK_DIR"
-    if ! docker container inspect "$ADX_CONTAINER" >/dev/null 2>&1; then
+    mkdir -p "$ADX_ROOT" "$ADX_DOWNLOAD_DIR" "$sdk_dir"
+    local running
+    if ! running=$(docker inspect -f '{{.State.Running}}' "$ADX_CONTAINER" 2>/dev/null); then
         docker run -d --name "$ADX_CONTAINER" --privileged --network host --cgroupns private \
             -v "$REPO_ROOT:$REPO_ROOT:ro" \
             -v "$ADX_ROOT:$ADX_ROOT" \
             -v "$ADX_DOWNLOAD_DIR:$ADX_DOWNLOAD_DIR" \
             -e "ADX_ROOT=$ADX_ROOT" -e "ADX_DOWNLOAD_DIR=$ADX_DOWNLOAD_DIR" \
             "$ADX_IMAGE" sleep infinity
-    elif [[ "$(docker inspect -f '{{.State.Running}}' "$ADX_CONTAINER")" != true ]]; then
+    elif [[ "$running" != true ]]; then
         docker start "$ADX_CONTAINER" >/dev/null
     fi
 
     export ADX_SANDBOX_IP_RANGE="${ADX_SANDBOX_IP_RANGE:-$default_pool}"
-    local run_in_container=(docker exec -e ADX_HEAD_IP -e ADX_NODE_IP -e ADX_CLIENT_CIDRS
+    local run_in_container=(docker exec -e ADX_RUNTIME_ROOT -e ADX_HEAD_IP -e ADX_NODE_IP -e ADX_CLIENT_CIDRS
         -e ADX_SANDBOX_IP_RANGE -e ADX_RELEASE_MANIFEST_URL -e ADX_RELEASE_SHA256 -e ADX_REGISTRY
         "$ADX_CONTAINER")
-    "${run_in_container[@]}" bash "$SCRIPT_DIR/deploy_agent_dx.sh" inside "$ROLE"
-    docker cp "$ADX_CONTAINER:$ADX_ROOT/install/current/sdk/." "$ADX_SDK_DIR"
-    printf 'Connection settings: %s\nEnvironment SDK: %s\n' "$ADX_ROOT/agent_dx.env" "$ADX_SDK_DIR"
+    "${run_in_container[@]}" bash "$MY_DIR/agent_dx/install.sh" inside "$ROLE"
+    docker cp "$ADX_CONTAINER:$ADX_ROOT/install/current/sdk/." "$sdk_dir"
+    printf 'Connection settings: %s\nEnvironment SDK: %s\n' "$ADX_ROOT/agent_dx.env" "$sdk_dir"
 }
 
-if [[ "${1:-}" == inside ]]; then
-    deploy_inside "${2:?Set the Agent DX role}"
-else
-    deploy_host "${1:-standalone}"
+prepare_agent_dx() {
+    local registry="$ADX_REGISTRY"
+    if ! officebench_adx_ready; then
+        if [[ "$ADX_SERVER_ADDRESS" != 127.0.0.1:8080 ]]; then
+            echo "Agent DX is unavailable at $ADX_SERVER_ADDRESS." >&2
+            return 1
+        fi
+        if [[ ! -f "$MY_DIR/dep/agent-dx/build/images/Dockerfile.e2e-runtime" ]]; then
+            echo "Provide the Agent DX checkout in my/dep/agent-dx to deploy a local server." >&2
+            return 1
+        fi
+        if (( RAY_NNODES > 1 )); then
+            local cidrs
+            printf -v cidrs '%s/32,' "${RAY_IPS[@]}"
+            ADX_HEAD_IP="$RAY_NODE_IP" ADX_NODE_IP="$RAY_NODE_IP" \
+                ADX_CLIENT_CIDRS="${cidrs%,}" \
+                bash "$MY_DIR/agent_dx/install.sh" head
+        else
+            ADX_REGISTRY=127.0.0.1:15000 bash "$MY_DIR/agent_dx/install.sh"
+        fi
+        ADX_ENV_FILE="$ADX_ROOT/agent_dx.env"
+        source "$ADX_ENV_FILE"
+        if [[ "$registry" != 127.0.0.1:15000 ]]; then
+            export ADX_REGISTRY="$registry"
+        fi
+    fi
+}
+
+prepare_images() {
+    local registry="$ADX_REGISTRY"
+    if [[ "$registry" != 127.0.0.1:15000 && "$registry" != "$RAY_NODE_IP:15000" ]]; then
+        return
+    fi
+    if curl -fsS --max-time 3 http://127.0.0.1:15000/v2/ >/dev/null; then
+        registry=127.0.0.1:15000
+    fi
+    bash "$EXAMPLE_DIR/build_images.sh" officebench --registry "$registry" --if-missing
+    bash "$EXAMPLE_DIR/build_images.sh" jiuwenswarm --registry "$registry" --if-missing
+}
+
+install_agent_dx_sdk() {
+    if [[ -z "${ADX_SDK_WHEEL:-}" ]]; then
+        local sdk_dir
+        local sdk_wheels=()
+        for sdk_dir in "${ADX_SDK_DIR:-$REPO_ROOT/../data/agent-dx-sdk}" "$REPO_ROOT/../data/agent-dx/install/current/sdk"; do
+            sdk_wheels=("$sdk_dir"/adx_environment-*.whl)
+            if [[ ${#sdk_wheels[@]} -eq 1 && -f "${sdk_wheels[0]}" ]]; then
+                ADX_SDK_WHEEL="${sdk_wheels[0]}"
+                break
+            fi
+        done
+    fi
+    if [[ -n ${ADX_SDK_WHEEL:-} ]]; then
+        local wheel="/tmp/$(basename "$ADX_SDK_WHEEL")"
+        docker cp "$ADX_SDK_WHEEL" "$RUN_CONTAINER:$wheel"
+        docker exec "$RUN_CONTAINER" python3 -m pip install --no-deps "$wheel"
+    elif ! docker exec "$RUN_CONTAINER" python3 -c 'import adx_environment' >/dev/null 2>&1; then
+        echo "Set ADX_SDK_WHEEL to the wheel exported by my/agent_dx/install.sh." >&2
+        return 1
+    fi
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    if [[ "${1:-}" == inside ]]; then
+        deploy_inside "${2:?Set the Agent DX role}"
+    else
+        deploy_host "${1:-standalone}"
+    fi
 fi

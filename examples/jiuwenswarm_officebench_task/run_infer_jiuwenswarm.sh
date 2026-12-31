@@ -8,7 +8,9 @@ RUN_DIR="${RUN_DIR:-$ROOT/exp/$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$RUN_DIR"
 exec > >(tee -a "$RUN_DIR/infer.log") 2>&1
 
-source "$REPO_ROOT/my/script/officebench_env.sh"
+source "$REPO_ROOT/my/config.sh"
+source "$REPO_ROOT/my/agent_dx/run.sh"
+load_agent_dx_client
 
 export DEPLOYMENT="${DEPLOYMENT:-agent_dx}"
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
