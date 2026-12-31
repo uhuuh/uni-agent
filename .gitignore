@@ -125,6 +125,10 @@ ENV/
 !tests/uni_agent/agent_aware_router/e2e/testdata/*.parquet
 
 
+# Local OfficeBench dependencies
+/my/dep/OfficeBench/
+/my/dep/agent-dx/
+
 # local logs
 logs
 log
