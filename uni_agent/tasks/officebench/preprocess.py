@@ -3,12 +3,28 @@ import argparse
 import ast
 import json
 import random
+import re
+import shlex
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
-from .tools import action_demo
+from .reward import build_evaluation_script
 
 PROMPT_WIDTH = 57
+INDEX_FIELDS = {"row_idx", "column_idx"}
+
+
+def parameters(demo):
+    # Some upstream DEMOs omit the closing brace. Read their named placeholders.
+    return dict(re.findall(r"'(\w+)':\s*(\[[A-Z_]+\])", demo))
+
+
+def action_demo(app, action, demo):
+    argv = ["python3", "/tools.py", app, action]
+    for name, placeholder in parameters(demo).items():
+        argv.extend([f"--{name}", "1" if name in INDEX_FIELDS else placeholder])
+    return f"{demo.partition('{')[0].rstrip()}\n{shlex.join(argv)}"
 
 
 def assignment(path: Path, name: str):
@@ -19,6 +35,7 @@ def assignment(path: Path, name: str):
     raise ValueError(f"Missing {name} in {path}")
 
 
+@lru_cache(maxsize=1)
 def describe_tools(root: Path) -> str:
     apps = root / "apps"
     registry = assignment(apps / "__init__.py", "AVAILABLE_ACTIONS")
@@ -39,8 +56,8 @@ def describe_tools(root: Path) -> str:
     return "\n\n".join(lines)
 
 
-def build_prompt(config: dict, tools: str) -> str:
-    return f"""{tools}
+def build_prompt(config: dict, root: Path) -> str:
+    return f"""{describe_tools(root)}
 
 {" TASK DESCRIPTION ".center(PROMPT_WIDTH, "=")}
 
@@ -53,7 +70,6 @@ When finished, write the answer to /testbed/data/answer.txt. If the task is not 
 
 
 def build_rows(root: Path) -> list[dict]:
-    tools = describe_tools(root)
     rows = []
     for path in sorted(root.glob("tasks/*/subtasks/*.json"),
                        key=lambda p: (*map(int, p.parents[1].name.split("-")), int(p.stem))):
@@ -63,17 +79,17 @@ def build_rows(root: Path) -> list[dict]:
             "instance_id": f"{task_id}/{path.stem}",
             "task_id": task_id,
             "subtask_id": path.stem,
-            "username": config["username"],
-            "date": config["date"],
-            "weekday": config["weekday"],
-            "time": config["time"],
-            "problem_statement": config["task"],
+            "evaluation_script": build_evaluation_script(
+                root, task_id, path.stem, config["evaluation"],
+            ),
         }
         rows.append({
             "data_source": "officebench",
-            "prompt": [{"role": "user", "content": build_prompt(config, tools)}],
+            "prompt": [{"role": "user", "content": build_prompt(config, root)}],
             "extra_info": {
-                "tools_kwargs": {"task": {"name": "officebench", "metadata": metadata}}
+                "tools_kwargs": {
+                    "task": {"name": "officebench", "metadata": metadata},
+                },
             },
         })
     return rows

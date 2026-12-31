@@ -1,4 +1,4 @@
-"""OfficeBench shell entry point and shared action examples."""
+"""Shell entry point for OfficeBench tools inside the sandbox."""
 import re
 import shlex
 import subprocess

@@ -1,3 +1,15 @@
+FROM m.daocloud.io/docker.io/library/ubuntu:22.04 AS inputs
+COPY tasks/ /source-tasks/
+RUN set -eu; \
+    mkdir /task-inputs; \
+    for task in /source-tasks/[123]-*; do \
+        [ -d "$task/subtasks" ] || continue; \
+        destination="/task-inputs/${task##*/}"; \
+        mkdir "$destination"; \
+        if [ -d "$task/testbed" ]; then cp -R "$task/testbed" "$destination/"; fi; \
+    done; \
+    test -n "$(find /task-inputs -mindepth 1 -maxdepth 1 -print -quit)"
+
 # Pin Ubuntu 22.04 (Python 3.10) instead of the moving ubuntu:latest tag.
 # Use the DaoCloud Docker Hub mirror for image access on this host.
 FROM m.daocloud.io/docker.io/library/ubuntu:22.04
@@ -45,22 +57,10 @@ RUN git init
 RUN git add -A
 RUN git commit -m 'initial commit'
 
-# Keep the private benchmark data outside the root Git snapshot.
-RUN useradd --create-home --shell /bin/bash officebench && \
-    install -d -o officebench -g officebench /testbed /testbed/data /testbed/emails /testbed/calendar
-COPY --chown=0:0 officebench/ /officebench/
-COPY --chown=0:0 apps/ /apps/
-COPY --chown=0:0 tools.py /tools.py
-# The upstream evaluator imports apps relative to /officebench.
-RUN chmod 0700 /officebench && \
-    ln -s /apps /officebench/apps && \
-    chmod -R a+rX,go-w /apps && chmod 0644 /tools.py && \
-    /usr/bin/python3 /tools.py shell command --command true >/dev/null
-
-# Only the agent runs unprivileged. Preparation and scoring need the private cases.
-RUN printf '%s\n' '#!/bin/bash' \
-    'export HOME=/home/officebench JIUWENSWARM_DATA_DIR=/home/officebench/.jiuwenswarm' \
-    'exec setpriv --reuid=officebench --regid=officebench --init-groups --no-new-privs bash /opt/jiuwenswarm/bin/run_agent.sh "$@"' \
-    > /officebench-agent.sh && chmod 0755 /officebench-agent.sh
+# Only task inputs enter the final image. Scoring files are injected after the agent exits.
+COPY --from=inputs /task-inputs/ /officebench/tasks/
+COPY apps/ /apps/
+COPY tools.py /tools.py
+RUN /usr/bin/python3 /tools.py shell command --command true >/dev/null
 
 WORKDIR /

@@ -1,10 +1,10 @@
 - name: officebench
   sandbox:
     provider: agent_dx
-    image: 192.168.0.120:15000/officebench:0.5
+    image: 192.168.0.120:15000/officebench:0.9
     runtime_timeout: 1800
     image_mounts:
-      - image: 192.168.0.120:15000/jiuwenswarm:0.7
+      - image: 192.168.0.120:15000/jiuwenswarm-new:0.2
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       runtime: runsc
@@ -18,4 +18,4 @@
   agent:
     name: jiuwenswarm
     run_timeout: 600
-    tool_script: /officebench-agent.sh
+    tool_script: /opt/jiuwenswarm/bin/run_agent.sh

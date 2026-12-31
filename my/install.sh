@@ -55,7 +55,8 @@ prepare_images() {
     if curl -fsS --max-time 3 http://127.0.0.1:15000/v2/ >/dev/null; then
         registry=127.0.0.1:15000
     fi
-    bash "$EXAMPLE_DIR/build_images.sh" --registry "$registry" --if-missing
+    bash "$EXAMPLE_DIR/build_images.sh" officebench --registry "$registry" --if-missing
+    bash "$EXAMPLE_DIR/build_images.sh" jiuwenswarm --registry "$registry" --if-missing
 }
 
 prepare_run_container() {

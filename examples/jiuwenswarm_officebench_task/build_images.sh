@@ -2,20 +2,24 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-target=all
-case "${1:-}" in
-    all|officebench|jiuwenswarm) target="$1"; shift ;;
-esac
+if [[ $# -eq 0 ]]; then
+    echo "Usage: $0 {officebench|jiuwenswarm} [--officebench-root DIR] [--registry HOST] [--pip-index URL] [--if-missing]" >&2
+    exit 2
+fi
+target="$1"
+shift
 
+officebench_root="${OFFICEBENCH_ROOT:-$HERE/../../my/dep/OfficeBench}"
 registry=
 if_missing=false
 pip_index="${PIP_INDEX_URL:-}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --officebench-root) officebench_root="$2"; shift 2 ;;
         --if-missing) if_missing=true; shift ;;
         --registry) registry="${2%/}"; shift 2 ;;
         --pip-index) pip_index="$2"; shift 2 ;;
-        *) echo "Usage: $0 [all|officebench|jiuwenswarm] [--registry HOST] [--pip-index URL] [--if-missing]" >&2; exit 2 ;;
+        *) echo "Usage: $0 {officebench|jiuwenswarm} [--officebench-root DIR] [--registry HOST] [--pip-index URL] [--if-missing]" >&2; exit 2 ;;
     esac
 done
 
@@ -37,51 +41,34 @@ build_image() {
         args+=(-t "$registry/$image")
     fi
 
-    docker build -f "$HERE/$dockerfile" "${args[@]}" "$context"
+    if [[ "$context" == - ]]; then
+        tar -cf - -C "$officebench_root" apps tasks docker/{requirements.txt,setup_py.sh,docker.gitignore} \
+            -C "$HERE" "$dockerfile" tools.py |
+            docker build -f "$dockerfile" "${args[@]}" -
+    else
+        docker build -f "$HERE/$dockerfile" "${args[@]}" "$context"
+    fi
     if [[ -n "$registry" ]]; then
         docker push "$registry/$image"
     fi
 }
 
-build_officebench() (
-    local bench="${OFFICEBENCH_ROOT:-$HERE/../../my/dep/OfficeBench}"
-    local context officebench task part destination
-    context="$(mktemp -d)"
-    trap 'rm -rf -- "$context"' EXIT
-    officebench="$context/officebench"
-    mkdir -p "$context/docker" "$officebench/tasks" "$officebench/utils"
-    cp -- "$bench"/docker/{requirements.txt,setup_py.sh,docker.gitignore} "$context/docker/"
-    cp -- "$bench/evaluation.py" "$officebench/"
-    cp -- "$bench/utils/evaluate.py" "$officebench/utils/"
-    # Ubuntu 22.04 uses Python 3.10, which needs distinct quotes inside f-strings.
-    sed -i "s|model_name.replace(\"/\", \"_\")|model_name.replace('/', '_')|" "$officebench/evaluation.py"
-    cp -R -- "$bench/apps" "$context/apps"
-    cp -- "$HERE/../../uni_agent/tasks/officebench/tools.py" "$context/tools.py"
+build_officebench() {
+    build_image Dockerfile.officebench - \
+        "${OFFICEBENCH_IMAGE:-officebench}:${OFFICEBENCH_TAG:-0.9}"
+}
 
-    for task in "$bench"/tasks/[123]-*; do
-        [[ -d "$task/subtasks" ]] || continue
-        destination="$officebench/tasks/${task##*/}"
-        mkdir -p "$destination"
-        for part in subtasks testbed reference; do
-            if [[ -d "$task/$part" ]]; then
-                cp -R -- "$task/$part" "$destination/"
-            fi
-        done
-    done
-    if [[ -z "$(find "$officebench/tasks" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
-        echo "No OfficeBench tasks found in $bench/tasks." >&2
-        exit 1
-    fi
-
-    build_image Dockerfile.officebench "$context" \
-        "${OFFICEBENCH_IMAGE:-officebench}:${OFFICEBENCH_TAG:-0.5}"
-)
-
-if [[ "$target" != jiuwenswarm ]]; then
-    build_officebench
-fi
-if [[ "$target" != officebench ]]; then
-    build_image Dockerfile.jiuwenswarm "$HERE/../jiuwenswarm_swe_task" \
-        "${JIUWENSWARM_IMAGE:-jiuwenswarm}:${JIUWENSWARM_TAG:-0.7}" \
+build_jiuwenswarm() {
+    build_image Dockerfile.jiuwenswarm "$HERE" \
+        "${JIUWENSWARM_IMAGE:-jiuwenswarm-new}:${JIUWENSWARM_TAG:-0.2}" \
         --build-arg "PBS_ARCH=${PBS_ARCH:-$(uname -m)}"
+}
+
+if [[ "$target" == officebench ]]; then
+    build_officebench
+elif [[ "$target" == jiuwenswarm ]]; then
+    build_jiuwenswarm
+else
+    echo "Unknown build target: $target (expected officebench or jiuwenswarm)" >&2
+    exit 2
 fi
