@@ -28,6 +28,7 @@ if not testbed.is_dir() or testbed.is_symlink() or any(
     print(0)
     sys.exit(0)
 
+# TODO 为什么这里一定需要这个，最好直接/吧
 root = Path("/officebench")
 root.mkdir(mode=0o700)
 with tarfile.open(fileobj=io.BytesIO(base64.b64decode(assets)), mode="r:gz") as tar:
