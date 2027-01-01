@@ -16,10 +16,11 @@ prepare_env() {
     head_ip=${ips[0]}
     export RAY_ADDRESS="$head_ip:$RAY_PORT"
     export REPO_ROOT TRAIN_GROUP_SIZE TRAIN_NNODES
+    export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl"
     MODEL_PATH=$(cd "$REPO_ROOT" && realpath -m -- "$MODEL_PATH")
     export VERL_USE_EXTERNAL_MODULES="${OFFICEBENCH_ASCEND_PATCHES:+$OFFICEBENCH_ASCEND_PATCHES,}examples.jiuwenswarm_officebench_task.config_resolvers"
     cluster_env=(RAY_ADDRESS REPO_ROOT TRAIN_GROUP_SIZE TRAIN_NNODES MODEL_PATH VERL_USE_EXTERNAL_MODULES
-                 "${ADX_CLIENT_VARS[@]}" RL_INSIGHT_SERVER_URL CANN_ENV_FILE)
+                 "${ADX_CLIENT_VARS[@]}" RL_INSIGHT_SERVER_URL CANN_ENV_FILE PYTHONPATH)
     if [[ ${#ips[@]} -gt 1 && "$RL_INSIGHT_SERVER_URL" == http://127.0.0.1:18080 ]]; then
         export RL_INSIGHT_SERVER_URL="http://$head_ip:18080"
     fi
@@ -46,7 +47,6 @@ start_ray_node() {
         source "$CANN_ENV_FILE"
         export ASCEND_RT_VISIBLE_DEVICES="$1"
         shift
-        ray stop --force
         exec ray start "$@"
     ' bash "$cards" "$@" --node-ip-address="$ip" --resources="{\"NPU\":${#devices[@]}}" \
         --object-store-memory=17179869184 --disable-usage-stats
@@ -54,5 +54,5 @@ start_ray_node() {
 
 prepare_env
 start_ray_node "$head_ip" "${cards[0]}" --head --port="$RAY_PORT" --dashboard-port="$RAY_DASHBOARD_PORT" \
-    --dashboard-host=127.0.0.1 --temp-dir=/dev/shm/hzk-officebench-ray
+    --dashboard-host=127.0.0.1 --temp-dir="/dev/shm/hzk-officebench-ray-$RAY_PORT"
 for ((i=1; i<${#ips[@]}; i++)); do start_ray_node "${ips[i]}" "${cards[i]}" --address="$RAY_ADDRESS"; done

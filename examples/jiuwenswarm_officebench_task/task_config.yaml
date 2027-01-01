@@ -4,15 +4,15 @@
     image: 192.168.0.120:15000/officebench:0.9
     runtime_timeout: 1800
     image_mounts:
-      - image: 192.168.0.120:15000/jiuwenswarm-new:0.2
+      - image: 192.168.0.120:15000/jiuwenswarm-new:0.2-isolated-io-v3
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       runtime: runsc
       proxy_port: 38197
-      cpu: 2000
-      memory: 4096
-      cpu_limit: 8000
-      mem_limit: 12288
+      cpu: 100
+      memory: 1024
+      cpu_limit: 4000
+      mem_limit: 8192
       create_timeout: 600
       schedule_timeout: 120
   agent:

@@ -10,7 +10,10 @@ import re
 import shlex
 import uuid
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from contextvars import copy_context
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
@@ -27,6 +30,10 @@ _REQUIRED_CAPABILITIES = {"local-close", "explicit-connection-config", "recovera
 _COMMAND_RESULT_GRACE_SECONDS = 30.0
 _CREATE_RECONCILE_ATTEMPTS = 3
 _CREATE_RECONCILE_INTERVAL_SECONDS = 1.0
+
+# Creation can block on remote capacity. Keep command submission and teardown
+# available on the event loop's default executor.
+_CREATE_EXECUTOR = ThreadPoolExecutor(thread_name_prefix="agent-dx-create")
 
 
 class AgentDxSandboxError(RuntimeError):
@@ -104,7 +111,7 @@ def _validate_cwd(cwd: str | None) -> None:
         raise ValueError("cwd must be an absolute POSIX path without NUL")
 
 
-async def _settle(task: asyncio.Task) -> Any:
+async def _settle(task: asyncio.Future) -> Any:
     """Collect an already-started operation, including through repeated cancellation."""
     while not task.done():
         try:
@@ -360,7 +367,11 @@ class AgentDxSandbox(Sandbox):
                 connection=self._connection,
             )
             self._attempted = True
-            creation = asyncio.create_task(asyncio.to_thread(sdk.Environment, **kwargs))
+            creation = asyncio.get_running_loop().run_in_executor(
+                _CREATE_EXECUTOR,
+                copy_context().run,
+                partial(sdk.Environment, **kwargs),
+            )
             try:
                 self._environment = await asyncio.shield(creation)
             except asyncio.CancelledError:

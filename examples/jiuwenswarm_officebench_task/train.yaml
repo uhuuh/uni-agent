@@ -28,13 +28,13 @@ trainer:
   - console
   - rl_insight
   val_before_train: true
-  save_freq: -1
+  save_freq: 5
   test_freq: 5
-  total_epochs: 35
+  total_epochs: 100
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
   n_gpus_per_node: ${oc.decode:${oc.env:TRAIN_GROUP_SIZE}}
-  total_training_steps: 1000
+  total_training_steps: 10
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
 transfer_queue:
@@ -55,23 +55,18 @@ actor_rollout_ref:
     response_length: ${data.max_response_length}
     max_model_len: ${officebench.add:${data.max_prompt_length},${data.max_response_length}}
     max_num_batched_tokens: 8192
-    max_num_seqs: 128
+    max_num_seqs: 256
     enable_chunked_prefill: true
     enable_sleep_mode: true
     calculate_log_probs: true
     free_cache_engine: true
-    temperature: 1.0
-    top_p: 1.0
-    top_k: -1
     val_kwargs:
       temperature: 1.0
       top_p: 0.95
-      top_k: -1
       do_sample: true
-      n: 1
+      n: 8
     checkpoint_engine:
       backend: nccl
-      update_weights_bucket_megabytes: 2048
     nnodes: 0
     n_gpus_per_node: ${trainer.n_gpus_per_node}
     tensor_model_parallel_size: 1
@@ -83,18 +78,11 @@ actor_rollout_ref:
         compilation_config:
           cudagraph_mode: FULL_AND_PIECEWISE
         mamba_cache_mode: align
-        additional_config:
-          enable_cpu_binding: true
-          rl_config:
-            enabled: true
         async_scheduling: true
     multi_turn:
       enable: true
-      max_assistant_turns: 150
-      max_parallel_calls: 1
       format: qwen3_coder
     agent:
-      num_workers: 1
       agent_loop_manager_class: uni_agent.framework.entry.AgentFrameworkRolloutAdapter
     custom:
       agent_framework:
@@ -103,7 +91,7 @@ actor_rollout_ref:
         agent_runners:
           task:
             runner_fqn: uni_agent.framework.task_runner.run_task
-            dispatch_mode: ray_task
+            dispatch_mode: inline_async
             max_concurrent_sessions: ${officebench.mul:${data.train_batch_size},${actor_rollout_ref.rollout.n}}
             session_timeout_seconds: 3600
             runner_kwargs:
@@ -141,7 +129,7 @@ actor_rollout_ref:
     use_torch_compile: false
     fsdp_config:
       fsdp_size: 4
-      ulysses_sequence_parallel_size: 4
+      ulysses_sequence_parallel_size: 2
       param_offload: true
       optimizer_offload: true
       reshard_after_forward: true
@@ -176,7 +164,7 @@ data:
   max_response_length: 16384
   train_max_samples: -1
   val_max_samples: -1
-  train_batch_size: 8
+  train_batch_size: 32
   val_batch_size: 500
 algorithm:
   adv_estimator: grpo
@@ -190,8 +178,6 @@ algorithm:
     metric: reward
     max_inflight_gen_batches: 1
 reward:
-  reward_manager:
-    name: dapo
   custom_reward_function:
     path: pkg://uni_agent.framework.task_runner
     name: score_from_runner_result

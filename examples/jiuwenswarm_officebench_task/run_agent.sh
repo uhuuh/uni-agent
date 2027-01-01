@@ -18,6 +18,22 @@
 # Wallclock timeout is enforced host-side (sandbox.exec_shell(run_timeout)),
 # so this script never sees a timeout signal.
 
+# Keep descendant processes off Agent DX's output pipes.
+if [[ "${1:-}" != --isolated-io ]]; then
+  exec /opt/jiuwenswarm/bin/python3.12 -P -c '
+import shutil, subprocess, sys, tempfile
+
+with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+    rc = subprocess.call(["bash", sys.argv[1], "--isolated-io", *sys.argv[2:]],
+                         stdout=stdout, stderr=stderr, close_fds=True)
+    for capture, stream in ((stdout, sys.stdout), (stderr, sys.stderr)):
+        capture.seek(0)
+        shutil.copyfileobj(capture, stream.buffer)
+sys.exit(rc)
+' "$0" "$@"
+fi
+shift
+
 set -uo pipefail
 
 TOOL_BIN="/opt/jiuwenswarm/bin"
@@ -83,7 +99,11 @@ EOF
 # the process cwd lands on sys.path; leaving the repo for the workspace keeps a
 # task repo from shadowing a sidecar dependency at import time.
 if ! (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
-  ( cd "$JWS_WS" && exec nohup jiuwenswarm-app ) </dev/null >"$JWS_WS/logs/startup.log" 2>&1 &
+  ( cd "$JWS_WS" && exec setsid jiuwenswarm-app ) </dev/null >"$JWS_WS/logs/startup.log" 2>&1 &
+  gateway_pid=$!
+  trap 'kill -TERM -- "-$gateway_pid" 2>/dev/null || true' EXIT
+  trap 'exit 143' TERM
+  trap 'exit 130' INT
   for i in $(seq 1 660); do
     if (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
       echo "[ok] gateway ready on :$GATEWAY_PORT" >&2

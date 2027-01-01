@@ -60,7 +60,7 @@ build_officebench() {
 
 build_jiuwenswarm() {
     build_image Dockerfile.jiuwenswarm "$HERE" \
-        "${JIUWENSWARM_IMAGE:-jiuwenswarm-new}:${JIUWENSWARM_TAG:-0.2}" \
+        "${JIUWENSWARM_IMAGE:-jiuwenswarm-new}:${JIUWENSWARM_TAG:-0.2-isolated-io-v3}" \
         --build-arg "PBS_ARCH=${PBS_ARCH:-$(uname -m)}"
 }
 
