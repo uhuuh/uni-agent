@@ -18,22 +18,6 @@
 # Wallclock timeout is enforced host-side (sandbox.exec_shell(run_timeout)),
 # so this script never sees a timeout signal.
 
-# Keep descendant processes off Agent DX's output pipes.
-if [[ "${1:-}" != --isolated-io ]]; then
-  exec /opt/jiuwenswarm/bin/python3.12 -P -c '
-import shutil, subprocess, sys, tempfile
-
-with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-    rc = subprocess.call(["bash", sys.argv[1], "--isolated-io", *sys.argv[2:]],
-                         stdout=stdout, stderr=stderr, close_fds=True)
-    for capture, stream in ((stdout, sys.stdout), (stderr, sys.stderr)):
-        capture.seek(0)
-        shutil.copyfileobj(capture, stream.buffer)
-sys.exit(rc)
-' "$0" "$@"
-fi
-shift
-
 set -uo pipefail
 
 TOOL_BIN="/opt/jiuwenswarm/bin"
@@ -98,12 +82,9 @@ EOF
 # Start gateway if not already listening. app.py spawns its children with -m, so
 # the process cwd lands on sys.path; leaving the repo for the workspace keeps a
 # task repo from shadowing a sidecar dependency at import time.
+trap 'for pid in $(jobs -p); do kill -TERM "$pid" 2>/dev/null || true; done; wait' EXIT
 if ! (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
-  ( cd "$JWS_WS" && exec setsid jiuwenswarm-app ) </dev/null >"$JWS_WS/logs/startup.log" 2>&1 &
-  gateway_pid=$!
-  trap 'kill -TERM -- "-$gateway_pid" 2>/dev/null || true' EXIT
-  trap 'exit 143' TERM
-  trap 'exit 130' INT
+  ( cd "$JWS_WS" && exec nohup jiuwenswarm-app ) </dev/null >"$JWS_WS/logs/startup.log" 2>&1 &
   for i in $(seq 1 660); do
     if (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
       echo "[ok] gateway ready on :$GATEWAY_PORT" >&2
@@ -118,18 +99,16 @@ if ! (exec 3<>"/dev/tcp/127.0.0.1/$GATEWAY_PORT") 2>/dev/null; then
   done
 fi
 
-# Pass CLI stdout through unchanged unless it has a top-level context field.
-printf '%s' "$TASK" | jiuwenswarm --mode code.normal --json \
-  --cwd "$PROJECT_DIR" --trusted-dir "$PROJECT_DIR" | "$TOOL_BIN/python3.12" -P -c '
-import json, sys
-from contextlib import suppress
-
-raw = sys.stdin.buffer.read()
-with suppress(ValueError):
-    result = json.loads(raw)
-    if isinstance(result, dict) and "context" in result:
-        result["context"] = ""
-        raw = (json.dumps(result, ensure_ascii=False) + "\n").encode()
-sys.stdout.buffer.write(raw)
-'
+# Run CLI; emit a failure JSON when its output carries no "ok", so stdout always
+# holds exactly one result.
+CLI_OUT="$(printf '%s' "$TASK" | jiuwenswarm --mode code.normal --json \
+  --cwd "$PROJECT_DIR" --trusted-dir "$PROJECT_DIR")"
+CLI_RC=$?
+# The sidecar's own python: the task image need not ship python3, and -P keeps
+# the repo from shadowing json.
+if printf '%s' "$CLI_OUT" | "$TOOL_BIN/python3.12" -P -c 'import json,sys; d=json.load(sys.stdin); assert "ok" in d' 2>/dev/null; then
+  printf '%s\n' "$CLI_OUT"
+else
+  printf '%s\n' "{\"exit_status\": \"error\", \"content\": \"\", \"error\": \"CLI failed rc=${CLI_RC}\"}"
+fi
 exit 0
