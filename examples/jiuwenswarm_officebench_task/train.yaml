@@ -28,13 +28,14 @@ trainer:
   - console
   - rl_insight
   val_before_train: true
-  save_freq: 5
-  test_freq: 5
-  total_epochs: 100
+  save_freq: 10
+  max_actor_ckpt_to_keep: 20
+  test_freq: 10
+  total_epochs: 1000
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
   nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
   n_gpus_per_node: ${oc.decode:${oc.env:TRAIN_GROUP_SIZE}}
-  total_training_steps: 10
+  total_training_steps: 1000
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
 transfer_queue:
@@ -71,7 +72,7 @@ actor_rollout_ref:
     n_gpus_per_node: ${trainer.n_gpus_per_node}
     tensor_model_parallel_size: 1
     data_parallel_size: 1
-    gpu_memory_utilization: 0.8
+    gpu_memory_utilization: 0.80
     disable_log_stats: false
     engine_kwargs:
       vllm:
@@ -129,7 +130,7 @@ actor_rollout_ref:
     use_torch_compile: false
     fsdp_config:
       fsdp_size: 4
-      ulysses_sequence_parallel_size: 2
+      ulysses_sequence_parallel_size: 4
       param_offload: true
       optimizer_offload: true
       reshard_after_forward: true
@@ -164,7 +165,7 @@ data:
   max_response_length: 16384
   train_max_samples: -1
   val_max_samples: -1
-  train_batch_size: 32
+  train_batch_size: 8
   val_batch_size: 500
 algorithm:
   adv_estimator: grpo

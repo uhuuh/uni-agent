@@ -4,7 +4,7 @@
     image: 192.168.0.120:15000/officebench:0.9
     runtime_timeout: 1800
     image_mounts:
-      - image: 192.168.0.120:15000/jiuwenswarm-new:0.2-isolated-io-v3
+      - image: 192.168.0.120:15000/jiuwenswarm-new:0.2-90e2b2f
         mount_path: /opt/jiuwenswarm
     sandbox_kwargs:
       runtime: runsc

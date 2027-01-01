@@ -1,5 +1,5 @@
 # Space or newline separated IPv4:NPU-list entries. First host is the head.
-export RAY_NODES="${RAY_NODES-192.168.0.120:0,1,2,3,4,5,6,7}"
+export RAY_NODES="${RAY_NODES-192.168.0.120:0,1,2,3,4,5,6,7 192.168.0.51:0,1,2,3,4,5,6,7}"
 export RAY_WORKER_SSH_PORT=22
 
 export RAY_PORT="${RAY_PORT:-26779}"

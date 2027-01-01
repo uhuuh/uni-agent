@@ -42,14 +42,14 @@ start_ray_node() {
     fi
     IFS=, read -ra devices <<< "$cards"
     for name in "${cluster_env[@]}"; do flags+=(-e "$name"); done
-    "${docker[@]}" exec "${flags[@]}" -e HCCL_IF_IP="$ip" -e HCCL_SOCKET_IFNAME="$hccl" \
+    "${docker[@]}" exec -w "$REPO_ROOT" "${flags[@]}" -e HCCL_IF_IP="$ip" -e HCCL_SOCKET_IFNAME="$hccl" \
         -e GLOO_SOCKET_IFNAME="$gloo" "$RUN_CONTAINER" bash -ec '
         source "$CANN_ENV_FILE"
         export ASCEND_RT_VISIBLE_DEVICES="$1"
         shift
         exec ray start "$@"
     ' bash "$cards" "$@" --node-ip-address="$ip" --resources="{\"NPU\":${#devices[@]}}" \
-        --object-store-memory=17179869184 --disable-usage-stats
+        --dashboard-agent-listen-port=0 --object-store-memory=17179869184 --disable-usage-stats
 }
 
 prepare_env
