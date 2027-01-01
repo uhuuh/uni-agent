@@ -521,12 +521,12 @@ class AgentDxSandbox(Sandbox):
         return f'export PATH={shlex.quote(":".join(self.add_to_path))}:"${{PATH:-}}"'
 
     def _result(self, result: Any, command_id: str | None = None) -> ExecResult:
-        if any(getattr(result, key, False) for key in ("truncated", "stdout_truncated", "stderr_truncated")):
-            raise self._fail("OUTPUT_TRUNCATED", command_id)
         status = getattr(result, "status", "SUCCEEDED")
         status = getattr(status, "value", status)
         if status == "TIMED_OUT":
             raise _CommandTimedOut("Agent DX command execution timed out")
+        if any(getattr(result, key, False) for key in ("truncated", "stdout_truncated", "stderr_truncated")):
+            raise self._fail("OUTPUT_TRUNCATED", command_id)
         if status not in ("SUCCEEDED", "FAILED") or result.exit_code is None or result.exit_code < 0:
             raise self._fail("COMMAND_RESULT_LOST", command_id)
         if getattr(result, "error_code", None):
