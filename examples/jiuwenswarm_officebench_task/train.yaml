@@ -1,5 +1,6 @@
 defaults:
 - ppo_trainer
+- override model_engine: megatron
 - _self_
 hydra:
   searchpath:
@@ -20,21 +21,25 @@ ray_kwargs:
 trainer:
   use_v1: true
   v1:
-    trainer_mode: colocate_async
+    trainer_mode: separate_async
+    separate_async:
+      parameter_sync_step: 1
+      hybrid_rollout:
+        enable_switch: false
   device: npu
   project_name: officebench
   experiment_name: officebench
   logger:
   - console
   - rl_insight
-  val_before_train: true
+  val_before_train: false
   save_freq: 10
   max_actor_ckpt_to_keep: 20
   test_freq: 10
   total_epochs: 1000
   default_local_dir: ${oc.env:RUN_DIR}/checkpoints
-  nnodes: ${oc.decode:${oc.env:TRAIN_NNODES,1}}
-  n_gpus_per_node: ${oc.decode:${oc.env:TRAIN_GROUP_SIZE}}
+  nnodes: 1
+  n_gpus_per_node: 4
   total_training_steps: 1000
   rollout_data_dir: ${oc.env:RUN_DIR}/rollout
   validation_data_dir: ${oc.env:RUN_DIR}/validation
@@ -48,6 +53,7 @@ actor_rollout_ref:
     path: ${oc.env:MODEL_PATH,../data/Qwen3.5-4B}
     use_remove_padding: true
     enable_gradient_checkpointing: true
+    use_fused_kernels: true
   rollout:
     n: 8
     name: vllm
@@ -68,8 +74,8 @@ actor_rollout_ref:
       n: 8
     checkpoint_engine:
       backend: nccl
-    nnodes: 0
-    n_gpus_per_node: ${trainer.n_gpus_per_node}
+    nnodes: 1
+    n_gpus_per_node: 4
     tensor_model_parallel_size: 1
     data_parallel_size: 1
     gpu_memory_utilization: 0.80
@@ -93,7 +99,7 @@ actor_rollout_ref:
           task:
             runner_fqn: uni_agent.framework.task_runner.run_task
             dispatch_mode: inline_async
-            max_concurrent_sessions: ${officebench.mul:${data.train_batch_size},${actor_rollout_ref.rollout.n}}
+            max_concurrent_sessions: 512
             session_timeout_seconds: 3600
             runner_kwargs:
               task_config_path: ${oc.env:TASK_CONFIG,${oc.env:REPO_ROOT}/examples/jiuwenswarm_officebench_task/task_config.yaml}
@@ -104,7 +110,6 @@ actor_rollout_ref:
     log_prob_micro_batch_size_per_gpu: 1
     log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
   actor:
-    strategy: fsdp2
     checkpoint:
       strict: false
     use_rollout_log_probs: true
@@ -113,43 +118,34 @@ actor_rollout_ref:
     clip_ratio_c: 10.0
     ppo_mini_batch_size: ${data.train_batch_size}
     ppo_micro_batch_size_per_gpu: 1
-    ppo_max_token_len_per_gpu: ${officebench.floordiv:${actor_rollout_ref.rollout.max_model_len},${.fsdp_config.ulysses_sequence_parallel_size}}
+    ppo_max_token_len_per_gpu: 61440
     optim:
       lr: 1e-6
       weight_decay: 0.1
-      lr_scheduler_type: constant
+      override_optimizer_config:
+        optimizer_cpu_offload: true
+        optimizer_offload_fraction: 1.0
+        use_precision_aware_optimizer: true
+        overlap_cpu_optimizer_d2h_h2d: true
     use_kl_loss: false
-    kl_loss_coef: 3e-3
     loss_agg_mode: token-mean
     policy_loss:
       loss_mode: gspo
     entropy_coeff: 0
     calculate_entropy: true
-    entropy_from_logits_with_chunking: false
+    entropy_from_logits_with_chunking: true
     use_remove_padding: true
     use_torch_compile: false
-    fsdp_config:
-      fsdp_size: 4
-      ulysses_sequence_parallel_size: 4
-      param_offload: true
-      optimizer_offload: true
-      reshard_after_forward: true
-      forward_prefetch: true
-      entropy_checkpointing: true
-      use_torch_compile: false
+    megatron:
+      tensor_model_parallel_size: 4
+      override_transformer_config:
+        use_flash_attn: true
+        use_ascend_gdn: true
+        mtp_num_layers: 0
+        recompute_granularity: full
+        recompute_method: uniform
+        recompute_num_layers: 2
     use_dynamic_bsz: true
-  ref:
-    strategy: fsdp2
-    log_prob_micro_batch_size_per_gpu: 1
-    log_prob_use_dynamic_bsz: true
-    use_torch_compile: false
-    fsdp_config:
-      fsdp_size: ${actor_rollout_ref.actor.fsdp_config.fsdp_size}
-      ulysses_sequence_parallel_size: ${actor_rollout_ref.actor.fsdp_config.ulysses_sequence_parallel_size}
-      param_offload: true
-      reshard_after_forward: true
-      use_torch_compile: false
-    log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
 data:
   train_files:
   - ${oc.env:RUN_DIR}/data/officebench_train.parquet
@@ -170,8 +166,6 @@ data:
 algorithm:
   adv_estimator: grpo
   use_kl_in_reward: false
-  kl_ctrl:
-    kl_coef: 0.0
   rollout_correction:
     bypass_mode: true
   filter_groups:

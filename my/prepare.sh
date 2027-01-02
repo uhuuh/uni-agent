@@ -18,7 +18,7 @@ prepare_env() {
     export REPO_ROOT TRAIN_GROUP_SIZE TRAIN_NNODES
     export PYTHONPATH="$REPO_ROOT:$REPO_ROOT/verl"
     MODEL_PATH=$(cd "$REPO_ROOT" && realpath -m -- "$MODEL_PATH")
-    export VERL_USE_EXTERNAL_MODULES="${OFFICEBENCH_ASCEND_PATCHES:+$OFFICEBENCH_ASCEND_PATCHES,}examples.jiuwenswarm_officebench_task.config_resolvers"
+    export VERL_USE_EXTERNAL_MODULES="examples.jiuwenswarm_officebench_task.config_resolvers,mindspeed_bridge"
     cluster_env=(RAY_ADDRESS REPO_ROOT TRAIN_GROUP_SIZE TRAIN_NNODES MODEL_PATH VERL_USE_EXTERNAL_MODULES
                  "${ADX_CLIENT_VARS[@]}" RL_INSIGHT_SERVER_URL CANN_ENV_FILE PYTHONPATH)
     if [[ ${#ips[@]} -gt 1 && "$RL_INSIGHT_SERVER_URL" == http://127.0.0.1:18080 ]]; then

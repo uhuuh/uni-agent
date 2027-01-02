@@ -1,9 +1,12 @@
 """Run OfficeBench using the agent's built-in shell."""
+import logging
 import re
 
 from ..base import Task, TaskConfig, TaskResult
 from ..registry import register_task
 from .reward import evaluate
+
+logger = logging.getLogger(__name__)
 
 
 class OfficeBenchTaskConfig(TaskConfig):
@@ -49,7 +52,11 @@ class OfficeBenchTask(Task):
             agent_result = await self.build_agent().run(
                 sandbox=sandbox, messages=cfg.prompt, workdir="/testbed",
             )
-            reward = await evaluate(sandbox, script)
+            if agent_result.finished is False:
+                logger.warning("OfficeBench case %s did not finish; skipping evaluation and assigning zero reward", task_id)
+                reward = 0.0
+            else:
+                reward = await evaluate(sandbox, script)
 
         return TaskResult(
             reward=reward,
