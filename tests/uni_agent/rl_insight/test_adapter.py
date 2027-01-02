@@ -22,7 +22,7 @@ def _capture_trace_span(monkeypatch: pytest.MonkeyPatch):
     def trace_span(**kwargs):
         captured.append(kwargs)
 
-    monkeypatch.setattr("verl.utils.tracking.RLInsightLogger.trace_span", staticmethod(trace_span))
+    monkeypatch.setattr("verl.utils.logger.tracking.RLInsightLogger.trace_span", staticmethod(trace_span))
     return captured
 
 
@@ -120,14 +120,8 @@ def test_old_verl_missing_optional_apis_degrades_to_warnings(monkeypatch: pytest
     class OldVerlLogger:
         pass
 
-    # verl's RLInsightLogger warns once per feature for the whole process (a
-    # class-level set); earlier tests may have consumed the agent_loop_session
-    # warning, so clear it to make the assertion independent of run history.
-    from verl.utils.tracking import RLInsightLogger
-
-    monkeypatch.setattr(RLInsightLogger, "_warned_unsupported_features", set())
-    monkeypatch.setattr("verl.utils.tracking.RLInsightLogger", OldVerlLogger)
-    monkeypatch.setattr(rlinsight_adapter, "agent_loop_lane_id", None)
+    monkeypatch.setattr("verl.utils.logger.tracking.RLInsightLogger", OldVerlLogger)
+    monkeypatch.setattr(rlinsight_adapter, "RLInsightLogger", OldVerlLogger)
     rlinsight_adapter.RolloutTraceConfig.init(
         project_name="project",
         experiment_name="experiment",
@@ -139,7 +133,7 @@ def test_old_verl_missing_optional_apis_degrades_to_warnings(monkeypatch: pytest
         session = rlinsight_adapter.agent_loop_session(sample=7, session=1, global_steps=2)
 
     assert "failed to report rl-insight span agent_task" in caplog.text
-    assert "RL-Insight does not support agent_loop_session" in caplog.text
+    assert "installed verl does not provide RLInsightLogger.agent_loop_session" in caplog.text
     assert session.identity["project"] == "project"
     assert session.identity["state_lane_id"] == "experiment=experiment/sample=7/session=1/traj=0"
     session.finish(status="success", trajectories=[])

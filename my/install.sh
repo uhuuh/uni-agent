@@ -33,10 +33,12 @@ install_container() {
 [[ ! -f "$1" ]] || exit 0
 export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
 
-# Preserve the software stack supplied by the vLLM Ascend image.
-python3 -m pip list --format=freeze | grep -Ei '^(torch|torch_npu|torchaudio|torchvision|transformers|triton|triton_ascend|vllm|vllm_ascend|numpy|fastapi|starlette)==' > /tmp/officebench-ascend-constraints.txt
+# Preserve the native software stack supplied by the vLLM Ascend image.
+python3 -m pip list --format=freeze | grep -Ei '^(torch|torch_npu|torchaudio|torchvision|triton|triton_ascend|vllm|vllm_ascend|numpy|fastapi|starlette)==' > /tmp/officebench-ascend-constraints.txt
 
 python3 -m pip install -c /tmp/officebench-ascend-constraints.txt -r "$2"
+python3 -m pip install --no-deps --index-url https://mirrors.huaweicloud.com/ascend/repos/pypi \
+    "flash-linear-attention-npu-a2===26.10.0"
 python3 -m pip install expecttest==0.3.0 setuptools==80.10.2 wheel
 touch "$1"
 BASH

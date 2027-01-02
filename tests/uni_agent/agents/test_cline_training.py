@@ -53,7 +53,7 @@ async def test_cline_launcher_reward_route(tmp_path):
     from uni_agent.tasks import TaskResult
     from uni_agent.tasks.swe_rebench.reward import END_TEST_OUTPUT, START_TEST_OUTPUT, _get_eval_report
     from verl.trainer.ppo.reward import load_reward_manager
-    from verl.utils.config import validate_config
+    from verl.trainer.utils.config import validate_config
 
     # Compose the launcher's real Hydra configuration without starting Ray or loading a model.
     launch = subprocess.run(

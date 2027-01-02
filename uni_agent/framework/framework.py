@@ -27,11 +27,11 @@ from uni_agent.gateway.session import Trajectory
 from uni_agent.logging import LogContext, sample_logging
 from uni_agent.tasks import TaskResult
 from uni_agent.tracing import EpisodeTracer, load_tracer, rl_insight_episode_tracer, start_episode_trace
-from verl.tools.tool_registry import initialize_tools_from_config
-from verl.utils import tensordict_utils as tu
-from verl.utils.import_utils import load_class_from_fqn
-from verl.utils.model import compute_position_id_with_mask
-from verl.utils.transferqueue_utils import tq
+from verl.experimental.agent_loop.tools.tool_registry import initialize_tools_from_config
+from verl.utils.tensor import tensordict_utils as tu
+from verl.utils.misc.import_utils import load_class_from_fqn
+from verl.utils.tensor.model import compute_position_id_with_mask
+from verl.utils.misc.transferqueue_utils import tq
 
 from .base import AgentFramework
 from .multi_modal_postprocess import compute_multi_modal_inputs, compute_position_ids

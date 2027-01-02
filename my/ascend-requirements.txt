@@ -19,3 +19,5 @@ qwen-vl-utils==0.0.14
 wandb==0.30.0
 flash-linear-attention==0.5.2
 fla-core==0.5.2
+transformers==5.16.1
+tokenizers==0.23.1

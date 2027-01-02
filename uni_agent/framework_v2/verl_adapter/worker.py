@@ -21,9 +21,9 @@ from uni_agent.rl_insight.adapter import (
     agent_loop_session,
     init_rollout_trace_config,
 )
-from verl.utils import tensordict_utils as tu
-from verl.utils.config import omega_conf_to_dataclass
-from verl.utils.transferqueue_utils import tq
+from verl.utils.tensor import tensordict_utils as tu
+from verl.trainer.utils.config import omega_conf_to_dataclass
+from verl.utils.misc.transferqueue_utils import tq
 
 from ..artifacts import dump_trajectories
 from ..base import EpisodeRequest
@@ -64,7 +64,7 @@ class VerlRolloutWorker:
             settings["log_dir"] = os.getenv("UNI_AGENT_LOG_DIR")
         tool_path = settings.pop("tool_config_path", None)
         if tool_path:
-            from verl.tools.tool_registry import initialize_tools_from_config
+            from verl.experimental.agent_loop.tools.tool_registry import initialize_tools_from_config
 
             tools = initialize_tools_from_config(str(tool_path))
             if not tools:

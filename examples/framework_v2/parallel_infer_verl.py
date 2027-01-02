@@ -36,8 +36,8 @@ from omegaconf import OmegaConf
 import verl
 from uni_agent.framework_v2.verl_adapter import VerlRolloutAdapter
 from uni_agent.tasks import TaskConfigResolver
-from verl.utils import tensordict_utils as tu
-from verl.utils.transferqueue_utils import tq
+from verl.utils.tensor import tensordict_utils as tu
+from verl.utils.misc.transferqueue_utils import tq
 from verl.workers.rollout.llm_server import LLMServerManager
 
 logger = logging.getLogger(__name__)

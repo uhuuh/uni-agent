@@ -9,8 +9,8 @@ import torch
 from tensordict import TensorDict
 
 from uni_agent.gateway.session import Trajectory
-from verl.utils import tensordict_utils as tu
-from verl.utils.model import compute_position_id_with_mask
+from verl.utils.tensor import tensordict_utils as tu
+from verl.utils.tensor.model import compute_position_id_with_mask
 from verl.utils.tokenizer import build_multimodal_processor_inputs, get_processor_token_id
 
 _NESTED_SEQUENCE_FIELDS = {
