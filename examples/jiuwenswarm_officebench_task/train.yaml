@@ -11,6 +11,8 @@ ray_kwargs:
   ray_init:
     address: ${oc.env:RAY_ADDRESS,auto}
     runtime_env:
+      # Ray may deserialize Megatron objects before importing the Ascend adapter.
+      worker_process_setup_hook: my.ascend_patch.prepare_megatron_worker
       env_vars:
         # Ray maps each physical NPU to logical device 0 in its worker.
         RAY_EXPERIMENTAL_NOSET_ASCEND_RT_VISIBLE_DEVICES: ''
